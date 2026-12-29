@@ -1596,7 +1596,7 @@ Redis 起不来也不影响浏览、领养、评论，只是登录验证码这�
 
 **T-015 安全收尾 + Phase 3 信任闭环 + Phase 4 上线准备 + Phase 5 选做：**
 
-- 🔒 **T-015**：浏览量原子 SQL + 去缓存；评论 parent/replyTo/分页/递归删除；CleanupController 二次密码 + Redis SCAN + SQL 白名单；写操作统一清缓存；上传四级校验（扩展名/MIME/魔数/图片尺寸，宠物图 ≤10MB、头像 ≤2MB，multipart/Nginx 12MB）；登录响应 PII 最小化；Spring Boot 3.5.16 / MyBatis-Plus 3.5.19 / springdoc 2.10.3 / jjwt 0.12.7 / OpenPDF 3.0.8 等依赖升级；首页 Hero 图替换。
+- 🔒 **T-015**：浏览量原子 SQL + 去缓存；评论 parent/replyTo/分页/递归删除；CleanupController 二次密码 + Redis SCAN + SQL 白名单；写操作统一清缓存；上传四级校验（扩展名/MIME/魔数/图片尺寸，宠物图 ≤10MB、头像 ≤2MB，multipart/Nginx 12MB）；登录响应 PII 最小化；Spring Boot 3.5.16 / MyBatis-Plus 3.5.19 / springdoc 2.10.3 / jjwt 0.12.7 / OpenPDF 2.0.7（Java 17 兼容；3.0.8 需 Java 21）等依赖升级；首页 Hero 图替换。
 - 🤝 **Phase 3 信任闭环 MVP**：Flyway V3 新增 7 张表；手机验证码登录/注册/绑定；实名提交与管理员审核；电子领养协议模板/签署/PDF 存档/内容哈希；7/30/90 天回访计划与提醒（Outbox 重试）；操作审计与登录日志；黑名单；运营看板与 CSV 导出；管理员“信任管理”页 7 个 tab。
 - 🚀 **Phase 4 上线准备**：管理端 CSV 导入（宠物档案/历史领养记录，支持中英文表头、模板下载、逐行错误反馈）；用户协议/隐私政策页面与注册勾选；上线外部清单、staging/prod 演练与冒烟清单、管理员培训手册、试点运营指标表、合规说明。
 - ✨ **Phase 5 选做**：探访预约（用户预约/取消/时段余量，管理员审核/登记到访，站内通知）；深色模式（导航栏切换、Element Plus 暗色变量 + 全局深色覆盖、本地持久化）。

@@ -161,6 +161,8 @@ jobs:
       - name: Validate nginx config
         run: |
           docker run --rm \
+            --add-host backend:127.0.0.1 \
+            --add-host frontend:127.0.0.1 \
             -v "$PWD/deploy/nginx/nginx.conf:/etc/nginx/nginx.conf:ro" \
             -v "$PWD/deploy/nginx/certs:/etc/nginx/certs:ro" \
             nginx:1.27-alpine nginx -t
