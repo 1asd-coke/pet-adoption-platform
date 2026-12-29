@@ -22,8 +22,8 @@
         <p class="visual-desc">只需 3 步，重新设置您的密码</p>
         <ul class="visual-tips">
           <li>· 确保您的账号已设置密保</li>
-          <li>· 新密码需 6-20 位字符</li>
-          <li>· 建议使用字母数字组合</li>
+          <li>· 新密码需 8-64 位字符</li>
+          <li>· 需同时包含字母和数字</li>
         </ul>
       </div>
 
@@ -102,7 +102,7 @@
       <div v-if="step === 3" class="step-form">
         <el-form ref="step3Ref" :model="step3Form" :rules="step3Rules" label-width="0">
           <el-form-item prop="newPassword">
-            <el-input v-model="step3Form.newPassword" type="password" placeholder="请输入新密码（至少6位）" size="large" show-password>
+            <el-input v-model="step3Form.newPassword" type="password" placeholder="请输入新密码（8-64 位，含字母和数字）" size="large" show-password>
               <template #prefix>
                 <el-icon><Lock /></el-icon>
               </template>
@@ -177,7 +177,8 @@ const validateConfirm = (rule, value, callback) => {
 const step3Rules = {
   newPassword: [
     { required: true, message: '请输入新密码', trigger: 'blur' },
-    { min: 6, message: '密码不能少于6位', trigger: 'blur' }
+    { min: 8, max: 64, message: '密码需为 8-64 位', trigger: 'blur' },
+    { pattern: /^(?=.*[A-Za-z])(?=.*\d).+$/, message: '密码需同时包含字母和数字', trigger: 'blur' }
   ],
   confirmPassword: [
     { required: true, message: '请确认密码', trigger: 'blur' },
@@ -251,8 +252,8 @@ async function handleStep3() {
 }
 .forgot-card {
   position: relative;
-  width: 1000px;
-  height: 560px;
+  width: min(1000px, calc(100vw - 32px));
+  min-height: 560px;
   display: flex;
   background: var(--bg-card);
   border-radius: 20px;
@@ -577,5 +578,28 @@ async function handleStep3() {
   font-size: 14px;
   color: var(--text-secondary);
   margin: 0 0 28px;
+}
+
+@media (max-width: 768px) {
+  .forgot-page {
+    padding: 12px;
+    align-items: flex-start;
+    min-height: 100vh;
+  }
+  .forgot-card {
+    width: 100%;
+    min-height: 0;
+    margin-top: 48px;
+    flex-direction: column;
+  }
+  .forgot-visual { display: none; }
+  .forgot-form {
+    padding: 44px 20px 28px;
+    overflow-y: visible;
+  }
+  .steps-bar { max-width: 100%; }
+  .step-line { width: 28px; margin: 0 4px 26px; }
+  .step-label { font-size: 12px; }
+  .forgot-back { top: 12px; left: 12px; }
 }
 </style>

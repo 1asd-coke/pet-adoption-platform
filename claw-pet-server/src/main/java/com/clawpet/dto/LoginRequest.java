@@ -1,6 +1,7 @@
 package com.clawpet.dto;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 /**
@@ -13,6 +14,7 @@ public class LoginRequest {
     private String username;
 
     @NotBlank(message = "密码不能为空")
+    @Size(min = 8, max = 64, message = "密码需为 8-64 位")
     private String password;
 
     /** 密保问题（注册时可选） */

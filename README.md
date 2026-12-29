@@ -7,8 +7,8 @@
 *用爱给流浪动物一个温暖的家*
 
 [![Java](https://img.shields.io/badge/Java-17-blue?style=flat-square\&logo=openjdk)](https://www.oracle.com/java/)
-[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.2-brightgreen?style=flat-square\&logo=springboot)](https://spring.io/projects/springboot)
-[![Vue](https://img.shields.io/badge/Vue-3.4-4FC08D?style=flat-square\&logo=vuedotjs)](https://cn.vuejs.org/)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.5-brightgreen?style=flat-square\&logo=springboot)](https://spring.io/projects/springboot)
+[![Vue](https://img.shields.io/badge/Vue-3.5-4FC08D?style=flat-square\&logo=vuedotjs)](https://cn.vuejs.org/)
 [![MySQL](https://img.shields.io/badge/MySQL-8.0-orange?style=flat-square\&logo=mysql)](https://www.mysql.com/)
 [![Redis](https://img.shields.io/badge/Redis-7.4-red?style=flat-square\&logo=redis)](https://redis.io/)
 [![License](https://img.shields.io/badge/License-MIT-lightgrey?style=flat-square)](./LICENSE)
@@ -35,9 +35,9 @@
 
 ### 核心数据
 
-- **79** 个 RESTful API
-- **17** 个后端 Controller
-- **15** 张数据库表
+- **115** 个 RESTful API
+- **22** 个后端 Controller
+- **24** 张业务表（+ Flyway 元数据表）
 - **8** 大业务模块
 - **3** 层权限体系（游客 / 用户 / 管理员）
 
@@ -344,7 +344,7 @@
   
 </table>
 
-> **业务规则**（`CommentServiceImpl.add()`）：只有**回复**（`parentId > 0`）才会给对方建`COMMENT_REPLY` 通知，顶级评论不打扰任何人，且**不通知自己**。
+> **业务规则**（`CommentServiceImpl.add()`）：只有**回复**（`parentId > 0`）才会给对方建`COMMENT_REPLY` 通知，顶级评论不打扰任何人，且**不通知自己**；回复必须指向同一宠物下有效父评论，回复对象只能是该评论线程参与者，回复的回复统一挂到顶级评论线程下。评论列表按顶级评论数据库分页；删除评论时 BFS 递归清理整棵回复子树及关联通知。
 >   
 > ⑮ 中用户正停留在宠物详情页，管理员的回复一提交，铃铛徽标立刻从空跳到 1，下拉里就是刚收到的那条。
 
@@ -480,7 +480,7 @@ Claw-Pet/
 ├── demo-data/                             # ⭐ 测试数据全部集中在这里（见 demo-data/README.md）
 │   ├── README.md                          #    逐文件说明、对应关系、怎么重新生成
 │   ├── sql/
-│   │   ├── 01-init.sql                    #    建表（15 张）+ 默认管理员 + 收容所信息
+│   │   ├── 01-init.sql                    #    历史 16 表（新库由 Flyway V1–V4 建 24 张业务表）+ 默认管理员 + 收容所信息
 │   │   └── 02-demo-pets.sql               #    演示数据（5 分类 + 15 只宠物 + 图片记录）
 │   ├── images/
 │   │   ├── manifest.json                  #    图片 ↔ 宠物的对应关系（机器可读）
@@ -670,7 +670,7 @@ Claw-Pet/
 | **宠物管理**  | CRUD、多图上传、分类/状态编辑、分页搜索          |
 | **分类管理**  | 增删改、拖拽排序、启用/禁用                  |
 | **领养审核**  | 申请列表、详情查看、通过/驳回（含原因）            |
-| **领养记录**  | 已完成记录管理、回访记录增删                  |
+| **领养记录**  | 已完成记录管理、新增与查看回访记录（暂不支持删除/修改） |
 | **用户管理**  | 列表、搜索、删除                        |
 | **收容所设置** | 名称/地址/电话/邮箱/背景图编辑               |
 | **系统管理**  | 重置数据、加载演示数据、清理孤儿文件（均需密码确认）      |
@@ -739,18 +739,18 @@ Claw-Pet/
 
 - **申请锁定**：一只宠物被申请后状态变为 `adopting`，其他用户无法再申请
 - **状态回退**：审核拒绝后宠物自动恢复为 `available`
-- **评论嵌套**：通过 `parent_id` + `reply_to_user_id` 双字段实现评论树，回复时自动通知被回复人
+- **评论嵌套**：通过 `parent_id` + `reply_to_user_id` 双字段实现评论树（回复统一挂到顶级评论线程，校验同宠物父评论与线程内回复对象），回复时自动通知被回复人；列表按顶级评论数据库分页，删除时递归清理回复子树
 - **密码重置**：通过密保问题验证，无需管理员介入
 - **文件清理**：每日凌晨扫描磁盘，删除未被数据库引用的孤儿文件（1 天宽限期）
-- **禁用分类过滤**：分类设为 `disabled` 时自动从前台导航栏、筛选栏、宠物列表中隐藏
+- **禁用分类过滤**：分类设为 `disabled` 时自动从前台导航栏、筛选栏、宠物列表中隐藏；后台宠物管理通过 `includeDisabled=true`（仅管理员生效）仍可检索并迁移禁用分类下的宠物
 
 ---
 
 <details>
 
-<summary><h3>🗃️ 点击展开 · 数据模型（15 张表字段说明）</h3></summary>
+<summary><h3>🗃️ 点击展开 · 数据模型（24 张业务表字段说明）</h3></summary>
 
-数据库 `claw_pet`（MySQL 8.0，utf8mb4），共 **15 张表**：
+数据库 `claw_pet`（MySQL 8.0，utf8mb4），共 **24 张业务表**（Flyway 另维护 `flyway_schema_history`）：
 
 ```
 users ────── user_security_question    (密保问题，一对多)
@@ -758,8 +758,9 @@ users ────── user_security_question    (密保问题，一对多)
   ├── pet_favorite         (收藏)
   ├── pet_comment          (评论，parent_id 嵌套回复)
   ├── adopt_application    (领养申请)
-  │     └── adopt_record   (领养记录，一对一)
-  │           └── followup_record  (回访记录，一对多)
+  │     ├── adopt_record   (领养记录，application_id 唯一)
+  │     │     └── followup_record  (回访记录，一对多)
+  │     └── adopt_event    (申请状态变更事件日志)
   └── notification         (通知)
 
 pet_info ──── pet_image     (宠物图片，一对多)
@@ -768,28 +769,45 @@ pet_info ──── pet_image     (宠物图片，一对多)
 shelter_info     (收容所信息，单行配置)
 adoption_guide   (领养须知)
 pet_tip          (养宠小常识)
-adoption_story   (领养故事)
+adoption_story   (领养故事，按领养记录发布，管理员 showcase 标记展示)
+
+-- Phase 3/5 新增（V3/V4）
+agreement_template ── adoption_agreement  (协议模板版本 / 电子签署存档)
+adopt_record ── followup_plan            (7/30/90 天回访计划)
+audit_log / login_log                     (操作审计 / 登录审计)
+blacklist                                 (领养黑名单)
+notification_outbox                       (短信/邮件 Outbox 重试)
+visit_appointment                         (探访预约，关联 user/pet)
 ```
 
 ### 核心表字段说明
 
-| 表名                       | 关键字段                                                      | 说明           |
-| ------------------------ | --------------------------------------------------------- | ------------ |
-| `users`                  | id, username, password(BCrypt), role, avatar, deleted     | 用户表，支持软删除    |
-| `user_security_question` | id, user_id, question, answer(BCrypt)                     | 密保问题，一对多     |
-| `pet_info`               | id, name, category_id, breed, status, view_count          | 宠物信息，状态机驱动   |
-| `pet_image`              | id, pet_id, url, is_cover, sort                           | 宠物图片，多图 + 封面 |
-| `pet_category`           | id, name, icon, sort, status                              | 分类（支持禁用）     |
-| `adopt_application`      | id, pet_id, user_id, status, reason, review_user_id       | 领养申请         |
-| `adopt_record`           | id, application_id, pet_id, user_id, adopt_time           | 领养记录         |
-| `followup_record`        | id, record_id, content, images, followup_time             | 回访记录         |
-| `notification`           | id, user_id, type, title, content, related_id, is_read    | 通知           |
-| `pet_comment`            | id, pet_id, user_id, content, parent_id, reply_to_user_id | 评论（嵌套）       |
-| `pet_favorite`           | id, user_id, pet_id (唯一索引)                                | 收藏           |
-| `shelter_info`           | id, name, address, phone, email, image                    | 收容所信息        |
-| `adoption_guide`         | id, title, content                                        | 领养须知         |
-| `pet_tip`                | id, title, content, sort                                  | 养宠小常识        |
-| `adoption_story`         | id, user_id, title, content, status                       | 领养故事         |
+| 表名                       | 关键字段                                                                                       | 说明                                                                 |
+| ------------------------ | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| `users`                  | id, username, password(BCrypt), role, avatar, auth_status, deleted                         | 用户表，支持逻辑删除（`deleted=1`）                                              |
+| `user_security_question` | id, user_id, question, answer(BCrypt)                                                      | 密保问题，一对多                                                           |
+| `pet_info`               | id, name, category_id, breed, status, view_count                                           | 宠物信息，状态机驱动（available/adopting/adopted/offline）                      |
+| `pet_image`              | id, pet_id, url, is_cover, sort                                                            | 宠物图片，多图 + 封面                                                       |
+| `pet_category`           | id, name, icon, sort, status                                                               | 分类（active/disabled）                                                |
+| `adopt_application`      | id, pet_id, user_id, status, reason, contact_phone, contact_address, review_user_id, review_time, reject_reason, active_pet_id(生成列) | 领养申请；status: pending/approved/rejected/cancelled/expired；`active_pet_id` 生成列 + 唯一索引保证同一宠物最多 1 条 pending |
+| `adopt_record`           | id, application_id(唯一), pet_id, user_id, adopt_time, followup_status                      | 领养记录；followup_status: pending/done                                 |
+| `followup_record`        | id, record_id, content, images, followup_time, created_at                                  | 回访记录（仅新增与查询，暂不支持修改/删除）                                            |
+| `notification`           | id, user_id, type, title, content, related_id, is_read                                     | 通知                                                                 |
+| `pet_comment`            | id, pet_id, user_id, content, parent_id, reply_to_user_id, status                          | 评论（嵌套）；删除为物理删除（含回复与关联通知），不提供恢复                                      |
+| `pet_favorite`           | id, user_id, pet_id (唯一索引)                                                                 | 收藏                                                                 |
+| `shelter_info`           | id, name, address, phone, email, image                                                     | 收容所信息                                                              |
+| `adoption_guide`         | id, title, content                                                                         | 领养须知                                                               |
+| `pet_tip`                | id, title, content, sort                                                                   | 养宠小常识                                                              |
+| `adoption_story`         | id, record_id, pet_id, user_id, story, showcase, created_at, updated_at                    | 领养故事；`showcase=1` 为管理员审核展示；`petName/petCover/adopterName/followupTime/images` 为动态字段不落库，公开配图只取宠物封面、不回显回访附件 |
+| `adopt_event`            | id, application_id, pet_id, user_id, event_type, from_status, to_status, operator_id, note, created_at | 申请状态变更事件日志（APPLIED/APPROVED/REJECTED/CANCELLED/EXPIRED/DELETED） |
+| `agreement_template`     | id, version(唯一), title, content, effective_at, active | 领养协议模板（版本化，V3 种子 v1） |
+| `adoption_agreement`     | id, application_id(唯一), record_id, template_version, content_hash, signed_name, signed_at, ip, user_agent, pdf_url | 电子协议签署存档（SHA-256 内容哈希 + PDF 地址） |
+| `followup_plan`          | id, record_id, pet_id, user_id, due_date, status(pending/done/overdue), channel, note, completed_at, reminder_sent | 协议签署后自动生成的 7/30/90 天回访计划 |
+| `audit_log`              | id, actor_id, actor_role, action, resource_type, resource_id, before_json, after_json, ip, user_agent, request_id, created_at | 操作审计日志 |
+| `login_log`              | id, user_id, username, ip, user_agent, success, reason, created_at | 登录审计日志（密码/手机号登录成功与失败） |
+| `blacklist`              | id, user_id, reason, evidence, created_by, expires_at, created_at | 领养黑名单（NULL 到期时间为永久，申请时校验） |
+| `notification_outbox`    | id, notification_id, channel(sms/email/in_app), recipient, title, content, status(pending/sent/failed), retry_count, next_retry_at, error | 通知 Outbox（失败指数退避重试，最多 3 次） |
+| `visit_appointment`      | id, user_id, pet_id, visit_date, time_slot, visitor_name, phone, note, status, admin_remark, reviewed_by, reviewed_at, deleted | 探访预约（Phase 5 选做；每时段容量 3，管理员审核/登记到访） |
 
 ---
 
@@ -797,78 +815,149 @@ adoption_story   (领养故事)
 
 <details>
 
-<summary><h3>🔌 点击展开 · API 接口清单（79 个，按权限分层）</h3></summary>
+<summary><h3>🔌 点击展开 · API 接口清单（115 个，按权限分层）</h3></summary>
 
-后端共 **79 个 RESTful API**，按权限分三层：
+后端共 **115 个 RESTful API**（按 `@RequestMapping`/方法注解统计，与 2026-12-30 `New-Capy` 代码一致；`ApiPermissionMatrixTest` 115×3 角色矩阵覆盖），按权限分三层：
 
-### 🔓 公开接口（无需认证）
+### 🔓 公开接口（无需认证，22 个）
 
-| 方法   | 路径                          | 说明                  |
-| ---- | --------------------------- | ------------------- |
-| POST | `/api/auth/login`           | 用户登录（含验证码校验）        |
-| POST | `/api/auth/register`        | 用户注册                |
-| GET  | `/api/auth/captcha`         | 获取算术验证码图片           |
-| GET  | `/api/auth/forgot-password` | 获取密保问题列表            |
-| POST | `/api/auth/verify-answer`   | 验证密保答案              |
-| POST | `/api/auth/reset-password`  | 重置密码                |
-| GET  | `/api/pet/list`             | 宠物列表（分类/状态/性别/健康筛选） |
-| GET  | `/api/pet/{id}`             | 宠物详情                |
-| GET  | `/api/category/list`        | 分类列表                |
-| GET  | `/api/stats/home`           | 首页统计数据              |
-| GET  | `/api/shelter`              | 收容所信息               |
+| 方法   | 路径                                    | 说明                                |
+| ---- | ------------------------------------- | --------------------------------- |
+| GET  | `/api/auth/captcha`                   | 获取算术验证码图片                         |
+| POST | `/api/auth/login`                     | 用户登录（验证码校验）                       |
+| POST | `/api/auth/register`                  | 用户注册（可选密保问题）                      |
+| GET  | `/api/auth/me`                        | 当前登录用户信息（未登录返回 null）              |
+| POST | `/api/auth/logout`                    | 退出登录（前端清除 token）                   |
+| GET  | `/api/auth/forgot-password?username=` | 获取密保问题列表（不存在用户返回空列表）              |
+| POST | `/api/auth/verify-answer`             | 验证密保答案，签发一次性 reset token          |
+| POST | `/api/auth/reset-password`            | 使用 reset token 重置密码               |
+| GET  | `/api/pet/list`                       | 宠物列表（分类/状态/性别/健康筛选；隐藏禁用分类下宠物）      |
+| GET  | `/api/pet/{id}`                       | 宠物详情                              |
+| GET  | `/api/category/list`                  | 分类列表                              |
+| GET  | `/api/stats/home`                     | 首页统计数据                            |
+| GET  | `/api/comment/list/{petId}`           | 宠物评论列表                            |
+| GET  | `/api/shelter`                        | 收容所信息                             |
+| GET  | `/api/adoption-story/list`            | 展示中的领养故事列表                        |
+| GET  | `/api/guide`                          | 领养须知                              |
+| GET  | `/api/tip/list`                       | 养宠小常识列表                           |
+| GET  | `/api/tip/{id}`                       | 养宠小常识详情                           |
+| POST | `/api/auth/sms-code` | 发送手机验证码（scene=login/register/bind；开发模式返回 devCode） |
+| POST | `/api/auth/phone-login` | 手机验证码登录 |
+| POST | `/api/auth/phone-register` | 手机验证码注册 |
+| GET | `/api/agreement/template` | 当前生效的领养协议模板 |
 
-### 🔐 需登录接口
+### 🔐 需登录接口（42 个）
 
-| 方法     | 路径                                 | 说明           |
-| ------ | ---------------------------------- | ------------ |
-| POST   | `/api/upload/pet-image`            | 上传宠物图片（三级校验） |
-| POST   | `/api/upload/avatar`               | 上传用户头像       |
-| POST   | `/api/adopt/apply`                 | 提交领养申请       |
-| GET    | `/api/adopt/my`                    | 我的领养申请列表     |
-| DELETE | `/api/adopt/{id}`                  | 取消申请         |
-| GET    | `/api/adopt/my-pets`               | 我的已领养宠物      |
-| POST   | `/api/comment`                     | 发表评论 / 回复    |
-| DELETE | `/api/comment/{id}`                | 删除评论         |
-| GET    | `/api/comment/my`                  | 我的评论         |
-| GET    | `/api/comment/replied`             | 被回复列表        |
-| POST   | `/api/favorite`                    | 收藏宠物         |
-| DELETE | `/api/favorite/{id}`               | 取消收藏         |
-| GET    | `/api/favorite/list`               | 我的收藏列表       |
-| GET    | `/api/notification/list`           | 通知列表（分页）     |
-| GET    | `/api/notification/unread-count`   | 未读通知数        |
-| PUT    | `/api/notification/read/{id}`      | 标记已读         |
-| PUT    | `/api/notification/read-all`       | 全部标记已读       |
-| DELETE | `/api/notification/{id}`           | 删除通知         |
-| PUT    | `/api/profile`                     | 更新个人资料       |
-| POST   | `/api/profile/delete`              | 注销账号         |
-| POST   | `/api/auth/change-password`        | 修改密码         |
-| POST   | `/api/auth/verify-password`        | 验证当前密码       |
-| POST   | `/api/auth/security-question`      | 添加密保问题       |
-| DELETE | `/api/auth/security-question/{id}` | 删除密保问题       |
+| 方法     | 路径                                     | 说明                                              |
+| ------ | -------------------------------------- | ----------------------------------------------- |
+| POST   | `/api/auth/ws-ticket`                  | 签发 WebSocket 一次性连接票据（60 秒有效）                    |
+| POST   | `/api/auth/change-password`            | 修改密码（校验旧密码 + 密码策略）                              |
+| POST   | `/api/auth/verify-password`            | 验证当前密码                                          |
+| POST   | `/api/auth/security-question`          | 添加密保问题（请求体参数）                                   |
+| DELETE | `/api/auth/security-question/{id}`     | 删除密保问题                                          |
+| POST   | `/api/upload/pet-image`                | 上传宠物图片（扩展名/MIME/魔数/图片尺寸四级校验，≤10MB）              |
+| POST   | `/api/upload/avatar`                   | 上传用户头像（≤2MB）                                    |
+| POST   | `/api/adopt/apply`                     | 提交领养申请（仅 available 宠物）                           |
+| GET    | `/api/adopt/my-pets`                   | 我的已领养宠物                                         |
+| GET    | `/api/adopt/list`                      | 领养申请列表（管理员看全部，普通用户看本人）                          |
+| GET    | `/api/adopt/{id}`                      | 申请详情（本人或管理员）                                    |
+| PUT    | `/api/adopt/cancel/{id}`               | 取消本人的待审核申请（置为 cancelled）                         |
+| POST   | `/api/comment`                         | 发表评论 / 回复                                       |
+| PUT    | `/api/comment/{id}`                    | 修改评论内容（本人或管理员，仅允许改 content）                     |
+| DELETE | `/api/comment/{id}`                    | 删除评论（本人或管理员，含回复与关联通知）                           |
+| GET    | `/api/comment/my`                      | 我的评论                                            |
+| GET    | `/api/comment/replied`                 | 被回复列表                                           |
+| GET    | `/api/favorite/list`                   | 我的收藏列表                                          |
+| POST   | `/api/favorite/{petId}`                | 收藏宠物                                            |
+| DELETE | `/api/favorite/{petId}`                | 取消收藏                                            |
+| GET    | `/api/favorite/check/{petId}`          | 是否已收藏                                           |
+| GET    | `/api/notification/list`               | 通知列表（分页）                                        |
+| GET    | `/api/notification/unread-count`       | 未读通知数                                           |
+| PUT    | `/api/notification/read/{id}`          | 标记已读                                            |
+| PUT    | `/api/notification/read-all`           | 全部标记已读                                          |
+| DELETE | `/api/notification/{id}`               | 删除通知                                            |
+| PUT    | `/api/profile`                         | 更新个人资料（authStatus 由服务端计算，不可伪造）                    |
+| POST   | `/api/profile/delete`                  | 注销账号（逻辑删除）                                      |
+| GET    | `/api/pet/category/list`               | 分类列表（供后台选择分类）                                   |
+| GET    | `/api/category/{id}`                   | 分类详情                                            |
+| GET    | `/api/adoption-story/my`               | 我的故事                                            |
+| POST   | `/api/adoption-story/{recordId}`       | 发布故事（按领养记录）                                     |
+| PUT    | `/api/adoption-story/story/{storyId}`  | 按故事 ID 编辑故事（推荐；编辑后重置 showcase=0）                 |
+| PUT    | `/api/adoption-story/{recordId}`       | 按领养记录编辑故事（旧接口，兼容）                               |
+| POST | `/api/auth/phone-bind` | 绑定手机号（需登录） |
+| GET | `/api/agreement/application/{id}` | 查看本人申请的协议详情 |
+| POST | `/api/agreement/application/{id}/sign` | 在线签署领养协议（生成 PDF/哈希、记录、回访计划） |
+| GET | `/api/followup-plans/my` | 我的回访计划时间线 |
+| POST | `/api/visit-appointments` | 提交探访预约 |
+| GET | `/api/visit-appointments/my` | 我的探访预约 |
+| PUT | `/api/visit-appointments/{id}/cancel` | 取消本人待确认/已通过的预约 |
+| GET | `/api/visit-appointments/slots?date=` | 查询指定日期各时段余量 |
 
-### 🔑 管理员接口（需 ADMIN 角色）
+### 🔑 管理员接口（需 ADMIN 角色，51 个）
 
-| 方法     | 路径                               | 说明               |
-| ------ | -------------------------------- | ---------------- |
-| POST   | `/api/pet`                       | 新增宠物             |
-| PUT    | `/api/pet`                       | 修改宠物信息           |
-| DELETE | `/api/pet/{id}`                  | 删除宠物             |
-| POST   | `/api/category`                  | 新增分类             |
-| PUT    | `/api/category/{id}`             | 修改分类             |
-| DELETE | `/api/category/{id}`             | 删除分类             |
-| GET    | `/api/adopt/list`                | 领养申请列表           |
-| PUT    | `/api/adopt/review`              | 审核申请（通过/拒绝 + 原因） |
-| GET    | `/api/record/list`               | 领养记录列表           |
-| GET    | `/api/user/list`                 | 用户列表             |
-| DELETE | `/api/user/{id}`                 | 删除用户             |
-| GET    | `/api/admin/stats/dashboard`     | 仪表盘统计            |
-| GET    | `/api/admin/stats/trend`         | 领养趋势（12 个月）      |
-| PUT    | `/api/shelter`                   | 更新收容所信息          |
-| POST   | `/api/admin/cleanup/reset-all`   | 重置全部数据           |
-| POST   | `/api/admin/cleanup/reload-demo` | 加载演示数据           |
-| POST   | `/api/admin/cleanup/orphans`     | 清理孤儿文件           |
+| 方法     | 路径                                          | 说明                                  |
+| ------ | ------------------------------------------- | ----------------------------------- |
+| POST   | `/api/pet`                                  | 新增宠物                                |
+| PUT    | `/api/pet`                                  | 修改宠物信息                              |
+| DELETE | `/api/pet/{id}`                             | 删除宠物（级联清理关联数据）                      |
+| POST   | `/api/category`                             | 新增分类                                |
+| PUT    | `/api/category/{id}`                        | 修改分类                                |
+| DELETE | `/api/category/{id}`                        | 删除分类（分类下有宠物时返回 409）                  |
+| PUT    | `/api/adopt/review`                         | 审核申请（approved/rejected；拒绝必须填写原因）     |
+| DELETE | `/api/adopt/{id}`                           | 删除申请记录（已通过申请禁止直接删除）                 |
+| GET    | `/api/record/list`                          | 领养记录列表                              |
+| GET    | `/api/record/{id}`                          | 领养记录详情                              |
+| POST   | `/api/record/followup`                      | 新增回访记录（同一记录 30 天内不可重复）              |
+| GET    | `/api/record/followup/{recordId}`           | 某领养记录的回访列表                          |
+| GET    | `/api/stats/dashboard`                      | 仪表盘统计                               |
+| GET    | `/api/users/list`                           | 用户列表                                |
+| POST   | `/api/users/delete`                         | 删除用户（请求体 `userId`，级联清理并逻辑删除）          |
+| GET    | `/api/adoption-story/admin-list`            | 故事管理列表                              |
+| PUT    | `/api/adoption-story/{id}/showcase?showcase=` | 切换故事展示状态                            |
+| POST   | `/api/tip`                                  | 新增小常识                               |
+| PUT    | `/api/tip`                                  | 更新小常识                               |
+| DELETE | `/api/tip/{id}`                             | 删除小常识                               |
+| PUT    | `/api/guide`                                | 新增/更新领养须知章节                         |
+| DELETE | `/api/guide/{id}`                           | 删除领养须知章节                            |
+| PUT    | `/api/shelter`                              | 更新收容所信息                             |
+| POST   | `/api/admin/cleanup/orphans`                | 清理孤儿文件                              |
+| GET    | `/api/admin/cleanup/stats`                  | 清理统计                                |
+| POST   | `/api/admin/cleanup/reset-all`              | 重置全部数据                              |
+| POST   | `/api/admin/cleanup/reload-demo`            | 重新加载演示数据                            |
+| POST   | `/api/admin/cleanup/reset-business`         | 重置业务数据                              |
+| POST   | `/api/admin/cleanup/reset-demo`             | 重置演示数据                              |
+| GET | `/api/admin/followup-plans` | 回访计划分页列表 |
+| POST | `/api/admin/followup-plans/{id}/complete` | 填写回访并完成计划 |
+| POST | `/api/admin/followup-plans/run-reminders` | 手动触发回访提醒与 Outbox |
+| GET | `/api/admin/trust/overview` | 信任闭环运营看板 |
+| GET | `/api/admin/real-name/requests` | 实名认证请求列表（脱敏） |
+| GET | `/api/admin/real-name/{userId}` | 实名详情（查看记 VIEW_PII 审计） |
+| PUT | `/api/admin/real-name/{userId}/review` | 实名审核通过/拒绝 |
+| GET | `/api/admin/blacklist` | 黑名单列表 |
+| POST | `/api/admin/blacklist` | 加入黑名单 |
+| DELETE | `/api/admin/blacklist/{id}` | 移出黑名单 |
+| GET | `/api/admin/audit-logs` | 操作审计日志 |
+| GET | `/api/admin/login-logs` | 登录日志 |
+| GET | `/api/admin/outbox` | 通知 Outbox 列表 |
+| POST | `/api/admin/outbox/{id}/retry` | 重试失败 Outbox |
+| GET | `/api/admin/export/{type}` | CSV 导出（pets/applications/records/followups/users/audit-logs） |
+| GET | `/api/admin/agreement-templates` | 协议模板列表 |
+| POST | `/api/admin/agreement-templates` | 新增协议模板版本并设为生效 |
+| GET | `/api/admin/visit-appointments` | 探访预约分页列表 |
+| PUT | `/api/admin/visit-appointments/{id}/review` | 审核/登记探访预约 |
+| GET | `/api/admin/import/templates/{type}` | 下载 CSV 导入模板（pets/records） |
+| POST | `/api/admin/import/pets` | CSV 导入宠物档案（≤500 行/2MB，逐行校验） |
+| POST | `/api/admin/import/records` | CSV 导入历史领养记录 |
 
-> **鉴权方式**：请求头 `Authorization: Bearer <JWT_TOKEN>`，Token 有效期 24 小时。
+> **鉴权方式**：请求头 `Authorization: Bearer <JWT_TOKEN>`，access token 有效期 24 小时；reset token（`typ=reset`）仅用于重置密码且一次性消费，不能访问业务接口。
+>
+> **登录响应 PII 最小化**：`/api/auth/login` 只返回 `id/username/nickname/avatar/authStatus/role`，不返回手机号/真实姓名/身份证/住址；个人资料页通过 `/api/auth/me` 获取本人完整资料（`password` 字段始终置空）。
+>
+> **信任闭环与导入**：审核通过后不再直接创建领养记录，需申请人签署电子协议（`AgreementService.sign`）后完成宠物交接并自动生成 7/30/90 天回访计划；管理员 CSV 导入逐行校验并返回成功/失败/错误明细；探访预约每时段容量 3，支持通过/拒绝/登记到访与站内通知。
+>
+> **管理员清理接口二次确认**：`/api/admin/cleanup/**` 的写操作（orphans/reset-all/reset-business/reset-demo）需在 JSON 请求体携带 `{"password":"当前管理员密码"}`，`reload-demo` 需在 multipart 表单附带 `password` 字段；缓存清理使用 Redis `SCAN` 游标而非 `KEYS`；`reload-demo` 仅接受 `SET NAMES utf8mb4`、`INSERT [IGNORE] INTO pet_category/pet_info/pet_image`、`UPDATE shelter_info SET image=...` 白名单语句（≤2MB、≤500 条，拒绝子查询/高危关键字）。
+> **后台禁用分类检索**：管理员调用 `/api/pet/list?includeDisabled=true` 可检索并迁移禁用分类下的宠物（该参数对非管理员不生效）。
+> **WebSocket**：`/ws/notification?ticket=<一次性票据>` 为通知通道（不计入 115 个 REST 接口）。
 
 ---
 
@@ -878,24 +967,30 @@ adoption_story   (领养故事)
 
 ### 1. 安全体系
 
-- **JWT 无状态认证**：Token 鉴权 + Spring Security 角色守卫，前后端分离标准方案
-- **三级 API 权限**：`@PreAuthorize` 注解实现公开 / 需登录 / 管理员三层隔离
-- **三级文件上传校验**：扩展名白名单 → MIME Type 检测 → Magic Number 文件头验证，拦截 100% 非法文件；前端 Canvas resize 压缩至 1200px
+- **JWT 无状态认证**：Token 鉴权 + Spring Security 角色守卫；access/reset 令牌通过 `typ` 隔离，reset token 带 `jti` 存 Redis 一次性消费（5 分钟），过滤器只接受 access token；生产 profile 强制要求 `JWT_SECRET`（≥32 字节）
+- **三级 API 权限**：公开 / 需登录 / 管理员三层隔离 + 数据归属校验（评论、申请详情等 IDOR 防护）
+- **密码策略**：注册 / 改密 / 重置统一要求 8–64 位且至少包含字母和数字
+- **限流与防枚举**：登录失败按 IP+用户名、密保验证失败按用户名计数（10 次 / 15 分钟）；不存在的用户密保查询返回空列表、校验返回统一提示
+- **四级文件上传校验**：扩展名白名单 → MIME Type 检测 → Magic Number 文件头验证 → 图片结构与尺寸校验（单边 ≤10000px、总像素 ≤2500 万，防解压炸弹）；宠物图 ≤10MB、头像 ≤2MB；UUID 重命名存储；前端 Canvas resize 压缩至 1200px
 - **算术验证码**：Java2D 纯后端绘制，Redis 一次性校验，防自动化攻击与凭证填充
 - **BCrypt 加密**：密码与密保答案均采用不可逆加密存储
+- **错误处理与 CORS**：业务异常统一返回 400/401/403/404/409；未预期异常返回通用 500，不泄露堆栈/SQL；分页 `size` 上限 100；CORS 白名单由 `CORS_ALLOWED_ORIGINS` 配置（默认 `http://localhost:3001`）
 
 ### 2. 实时通信
 
 - **WebSocket 双向推送**：通知（评论回复、审核结果）即时送达，无需刷新
-- **自动重连**：前端 `useWebSocket` 组合式函数封装断线重连逻辑，Token 过期主动清理
+- **一次性票据**：连接前调用 `POST /api/auth/ws-ticket` 获取 60 秒有效的一次性 ticket，`/ws/notification?ticket=...` 验证后立即消费，不把登录 token 放进 URL；跨源仅允许配置的前端来源
+- **自动重连**：前端 `useWebSocket` 组合式函数封装断线重连逻辑，重连时重新申请 ticket
 
 ### 3. 业务工程化
 
-- **宠物状态机**：`available → adopting → adopted`，申请冲突自动锁定，拒绝后自动回退
-- **嵌套评论系统**：`parent_id` + `reply_to_user_id` 双字段实现评论树，回复时通知被回复人
+- **宠物状态机**：`available → adopting → adopted`，管理员可 `available ⇄ offline`；申请只允许 available 宠物，条件更新抢占 + 活跃申请唯一索引防并发重复申请；拒绝后自动回退 available；取消为独立 `cancelled` 状态；超时未审核自动 `expired` 并释放宠物；`adopt_event` 记录状态变更事件
+- **嵌套评论系统**：`parent_id` + `reply_to_user_id` 双字段实现评论树，回复时通知被回复人；评论列表按顶级评论数据库分页，删除为物理删除（递归删除整棵回复子树及关联通知），不提供恢复
+- **领养故事**：编辑故事后重置 `showcase=0`（需管理员重新审核展示）；公开故事配图只使用宠物封面，不回显回访附件
+- **回访记录**：仅支持新增与查询（暂不支持修改/删除），同一领养记录 30 天内不可重复回访
 - **多密保找回密码**：支持设置多个密保问题，找回时选一答对即可，无需管理员介入
 - **定时清理孤儿文件**：每日凌晨扫描磁盘，删除未被数据库引用的图片（1 天宽限期防误删）
-- **逻辑删除**：用户与评论支持软删除（`deleted` 字段），数据可恢复
+- **逻辑删除**：用户支持软删除（`deleted` 字段）；评论删除为物理删除，不可恢复
 
 ### 4. 数据可视化
 
@@ -1010,7 +1105,7 @@ chmod +x scripts/start.sh
 **做法一：Navicat / DataGrip（推荐）**
 
 1. 新建数据库 `claw_pet`，字符集 `utf8mb4`，排序规则 `utf8mb4_unicode_ci`
-2. 执行 `demo-data/sql/01-init.sql`（建 15 张表 + 默认管理员/分类/收容所）
+2. 执行 `demo-data/sql/01-init.sql`（历史 16 表 + 默认管理员/分类/收容所；新库推荐由 Flyway 自动迁移 V1–V4 共 24 张业务表）
 3. 执行 `demo-data/sql/02-demo-pets.sql`（导入 15 只宠物等演示数据）
 4. **把演示图片放进去**（这一步别漏，漏了宠物列表全是裂图）：
 
@@ -1123,6 +1218,20 @@ npm run dev
 
 </details>
 
+## 🧪 测试与工程化
+
+- **后端测试**（`claw-pet-server`）：`mvn test` 运行 Service 单测与 `ApiPermissionMatrixTest`（115 个 REST 端点 × 游客/普通用户/管理员 权限矩阵）；`mvn verify` 追加 Failsafe 集成测试（`*IT`，Testcontainers 自动拉起 MySQL 8 + Redis 7；无 Docker 自动跳过）、Checkstyle 与 JaCoCo 行覆盖率门禁（≥70%）。
+- **本地等价集成测试**（无 Docker 时）：准备独立测试库与 Redis 后执行 `mvn verify -Dit.local=true -Dit.db.url=jdbc:mysql://localhost:3306/<test_db>?...`，不会触碰演示库 `claw_pet`。
+- **前端测试**（`claw-pet-web`）：`npm run lint`（ESLint 9 + eslint-plugin-vue）、`npm run test` / `npm run test:coverage`（Vitest + jsdom，覆盖率阈值 70%）、`npm run test:e2e`（Playwright 冒烟，需前后端已启动；本机默认使用已安装的 Chrome，可用 `E2E_CHANNEL`/`E2E_BASE_URL` 覆盖）。
+- **CI**：`.github/workflows/ci.yml` 包含 backend（`mvn verify`）、frontend（lint + coverage + build）、e2e（MySQL/Redis 服务容器 + Flyway 建库 + Playwright）三个 job。
+- **API 文档**：默认 profile 下启动后访问 `/swagger-ui.html`（OpenAPI JSON：`/v3/api-docs`，115 个操作，支持 Bearer JWT 调试）；`prod` profile 自动关闭。
+- **数据库迁移**：Flyway（`src/main/resources/db/migration`），空库自动执行 `V1__init_schema.sql`（16 表+约束索引）与 `V2__seed_demo_data.sql`（默认账号 admin/user 密码 admin123、分类、15 只演示宠物、收容所、须知、小常识）；已有库通过 `baseline-on-migrate` 按 V2 基线，不重复执行历史脚本。可通过 `FLYWAY_ENABLED=false` 关闭。
+- **Actuator 与指标**：`/actuator/health`（含 liveness/readiness）、`/actuator/info`、`/actuator/prometheus` 公开；`/actuator/metrics` 等需 ADMIN。
+- **请求链路 ID 与日志**：所有请求经 `RequestIdFilter` 生成/透传 `X-Request-Id` 并写入 MDC；默认控制台日志带 `[requestId]`，`prod` profile 输出 Logstash JSON 结构化日志（含 `app`、`requestId`）。
+- **代码规范**：后端 Checkstyle（`claw-pet-server/config/checkstyle/checkstyle.xml`：禁 Tab、文件末尾换行、禁 `System.out`/`printStackTrace`、无未使用导入）；前端 ESLint 扁平配置；仓库根 `.editorconfig`。
+
+---
+
 ## ⚙️ 配置说明
 
 ### 后端配置 (application.yml)
@@ -1139,8 +1248,8 @@ spring:
     password: ${DB_PASSWORD:}
   servlet:
     multipart:
-      max-file-size: 30MB
-      max-request-size: 30MB
+      max-file-size: 12MB
+      max-request-size: 12MB
   data:
     redis:
       host: localhost
@@ -1315,7 +1424,7 @@ BACKEND_PORT=8081    # 后端端口，只是方便调接口，可以不管
 
 本仓库的 `claw-pet-web/nginx.conf` 已经配好了，可以直接参考或复制。
 
-另外别忘了 `client_max_body_size` —— Nginx 默认只有 1MB，而后端允许上传 30MB，
+另外别忘了 `client_max_body_size` —— Nginx 默认只有 1MB，而后端上传上限 10MB（请求体上限 12MB），
   
 不放开的话传图会返回 **413**，而且**后端日志里什么都看不到**（请求根本没到后端）。
 
@@ -1401,7 +1510,7 @@ Redis 起不来也不影响浏览、领养、评论，只是登录验证码这�
 
 <summary><b>Q: 上传图片失败？</b></summary>
 
-系统支持 JPG / JPEG / PNG / GIF / WebP / BMP / HEIC 格式，最大 30MB，前端自动压缩至 1200px。
+系统支持 JPG / JPEG / PNG / GIF / WebP / BMP 格式，宠物图最大 10MB、头像最大 2MB，且图片单边不超过 10000px、总像素不超过 2500 万；前端自动压缩至 1200px。
 
 提示"文件实际是 XX 格式，但扩展名是 YY"是因为后端做了魔数校验（读文件头），
   
@@ -1441,7 +1550,7 @@ Redis 起不来也不影响浏览、领养、评论，只是登录验证码这�
 
 <summary><b>Q: 演示数据乱了如何重置？</b></summary>
 
-管理员登录后台 → 仪表盘 → 系统管理 → "重置数据"（清空全部业务数据 + 宠物）→ 再点"加载演示数据"，会弹出文件选择框，选 `demo-data/sql/02-demo-pets.sql` 即可。所有操作需输入密码确认。
+管理员登录后台 → 仪表盘 → 系统管理 → "重置数据"（清空全部业务数据 + 宠物）→ 再点"加载演示数据"，会弹出文件选择框，选 `demo-data/sql/02-demo-pets.sql` 即可。所有操作需输入密码确认（前端弹窗 + 后端对清理接口再次校验管理员密码）。
 
 > 导入是白名单的：只执行文件里对 `pet_category` / `pet_info` / `pet_image` 的 INSERT 和对 `shelter_info.image` 的 UPDATE，其它语句一律忽略。
 >   
@@ -1482,6 +1591,16 @@ Redis 起不来也不影响浏览、领养、评论，只是登录验证码这�
 ---
 
 ## 📝 更新日志
+
+### v2.1.3 (2026-12-30)
+
+**T-015 安全收尾 + Phase 3 信任闭环 + Phase 4 上线准备 + Phase 5 选做：**
+
+- 🔒 **T-015**：浏览量原子 SQL + 去缓存；评论 parent/replyTo/分页/递归删除；CleanupController 二次密码 + Redis SCAN + SQL 白名单；写操作统一清缓存；上传四级校验（扩展名/MIME/魔数/图片尺寸，宠物图 ≤10MB、头像 ≤2MB，multipart/Nginx 12MB）；登录响应 PII 最小化；Spring Boot 3.5.16 / MyBatis-Plus 3.5.19 / springdoc 2.10.3 / jjwt 0.12.7 / OpenPDF 3.0.8 等依赖升级；首页 Hero 图替换。
+- 🤝 **Phase 3 信任闭环 MVP**：Flyway V3 新增 7 张表；手机验证码登录/注册/绑定；实名提交与管理员审核；电子领养协议模板/签署/PDF 存档/内容哈希；7/30/90 天回访计划与提醒（Outbox 重试）；操作审计与登录日志；黑名单；运营看板与 CSV 导出；管理员“信任管理”页 7 个 tab。
+- 🚀 **Phase 4 上线准备**：管理端 CSV 导入（宠物档案/历史领养记录，支持中英文表头、模板下载、逐行错误反馈）；用户协议/隐私政策页面与注册勾选；上线外部清单、staging/prod 演练与冒烟清单、管理员培训手册、试点运营指标表、合规说明。
+- ✨ **Phase 5 选做**：探访预约（用户预约/取消/时段余量，管理员审核/登记到访，站内通知）；深色模式（导航栏切换、Element Plus 暗色变量 + 全局深色覆盖、本地持久化）。
+- 🧪 **验证**：后端 `mvn verify` 484 单测 + 7 本地 MySQL 集成（Testcontainers 7 项因无 Docker 跳过）+ JaCoCo 达标；前端 ESLint 0 error、Vitest 34 测试/覆盖率达标、`npm run build` 通过；Flyway 空库 V1–V4 验证 24 张业务表。
 
 ### v2.1.2 (2026-10-06)
 

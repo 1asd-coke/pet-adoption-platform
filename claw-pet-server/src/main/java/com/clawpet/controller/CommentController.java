@@ -58,18 +58,24 @@ public class CommentController {
         return Result.success("评论成功", id);
     }
 
-    /** 更新评论内容 */
+    /** 更新评论内容（只能改自己的评论，管理员除外） */
     @PutMapping("/{id}")
-    public Result<Void> update(@PathVariable Long id, @RequestBody PetComment comment) {
-        comment.setId(id);
-        commentService.update(comment);
+    public Result<Void> update(Authentication authentication, @PathVariable Long id, @RequestBody PetComment comment) {
+        Long userId = (Long) authentication.getPrincipal();
+        commentService.update(id, comment, userId, isAdmin(authentication));
         return Result.success("更新成功", null);
     }
 
-    /** 删除评论（会同时删除其回复和关联通知） */
+    /** 删除评论（只能删自己的评论，管理员除外；会同时删除其回复和关联通知） */
     @DeleteMapping("/{id}")
-    public Result<Void> delete(@PathVariable Long id) {
-        commentService.delete(id);
+    public Result<Void> delete(Authentication authentication, @PathVariable Long id) {
+        Long userId = (Long) authentication.getPrincipal();
+        commentService.delete(id, userId, isAdmin(authentication));
         return Result.success("删除成功", null);
+    }
+
+    private boolean isAdmin(Authentication authentication) {
+        return authentication.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
     }
 }

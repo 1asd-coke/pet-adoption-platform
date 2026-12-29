@@ -3,10 +3,15 @@ package com.clawpet.controller;
 import com.clawpet.common.Result;
 import com.clawpet.util.UploadPathResolver;
 import jakarta.annotation.PostConstruct;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
+import javax.imageio.stream.ImageInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -18,6 +23,8 @@ import java.util.*;
 @RestController
 @RequestMapping("/api/upload")
 public class UploadController {
+
+    private static final Logger log = LoggerFactory.getLogger(UploadController.class);
 
     @Value("${upload.path:./upload}")
     private String uploadPath;
@@ -45,11 +52,6 @@ public class UploadController {
         MAGIC_SIGNATURES.put("gif",  List.of(new byte[]{0x47, 0x49, 0x46, 0x38}));
         MAGIC_SIGNATURES.put("webp", List.of(new byte[]{0x52, 0x49, 0x46, 0x46}));
         MAGIC_SIGNATURES.put("bmp",  List.of(new byte[]{0x42, 0x4D}));
-        // HEIC/HEIF (iPhone 照片)
-        MAGIC_SIGNATURES.put("heic", List.of(
-                new byte[]{0, 0, 0, 0x20, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69, 0x63}));
-        MAGIC_SIGNATURES.put("heif", List.of(
-                new byte[]{0, 0, 0, 0x20, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69, 0x63}));
     }
 
     /** 根据魔数反推实际格式 */
@@ -60,34 +62,44 @@ public class UploadController {
         MAGIC_TO_EXT.put("gif", "gif");
         MAGIC_TO_EXT.put("webp", "webp");
         MAGIC_TO_EXT.put("bmp", "bmp");
-        MAGIC_TO_EXT.put("heic", "heic");
-        MAGIC_TO_EXT.put("heif", "heic");
     }
+
+    /** 单张宠物/收容所图片大小上限 */
+    private static final long MAX_PET_IMAGE_BYTES = 10L * 1024 * 1024;
+    /** 头像大小上限 */
+    private static final long MAX_AVATAR_BYTES = 2L * 1024 * 1024;
+    /** 图片最大单边像素与总像素（防解压炸弹/超大图耗尽内存） */
+    private static final int MAX_IMAGE_DIMENSION = 10000;
+    private static final long MAX_IMAGE_PIXELS = 25_000_000L;
 
     /** 初始化上传目录的绝对路径 */
     @PostConstruct
     public void init() {
         absoluteUploadPath = UploadPathResolver.resolveAndCreate(uploadPath).toString();
-        System.out.println("上传目录: " + absoluteUploadPath);
+        log.info("上传目录: {}", absoluteUploadPath);
     }
 
     /** 上传宠物图片，返回可访问的 URL */
     @PostMapping("/pet-image")
     public Result<String> uploadPetImage(@RequestParam("file") MultipartFile file) {
-        return uploadFile(file, absoluteUploadPath + "/pet/", "/profile/pet/");
+        return uploadFile(file, absoluteUploadPath + "/pet/", "/profile/pet/", MAX_PET_IMAGE_BYTES, "10MB");
     }
 
     /** 上传用户头像，返回可访问的 URL */
     @PostMapping("/avatar")
     public Result<String> uploadAvatar(@RequestParam("file") MultipartFile file) {
-        return uploadFile(file, absoluteUploadPath + "/avatar/", "/profile/avatar/");
+        return uploadFile(file, absoluteUploadPath + "/avatar/", "/profile/avatar/", MAX_AVATAR_BYTES, "2MB");
     }
 
     // ======================== 核心上传方法 ========================
 
-    private Result<String> uploadFile(MultipartFile file, String dir, String urlPrefix) {
+    private Result<String> uploadFile(MultipartFile file, String dir, String urlPrefix,
+                                      long maxBytes, String maxLabel) {
         if (file.isEmpty()) {
             return Result.badRequest("文件为空");
+        }
+        if (file.getSize() > maxBytes) {
+            return Result.badRequest("图片大小不能超过 " + maxLabel);
         }
 
         // ——— 第一级：扩展名校验 ———
@@ -114,6 +126,10 @@ public class UploadController {
             return Result.error(500, "文件读取失败, 无法完成安全校验");
         }
 
+        // ——— 第四级：图片结构与尺寸校验（防伪造图片/解压炸弹） ———
+        Result<String> contentResult = validateImageContent(file, ext);
+        if (contentResult != null) return contentResult;
+
         // ——— 通过校验，保存文件 ———
         File uploadDir = new File(dir);
         if (!uploadDir.exists()) {
@@ -131,7 +147,8 @@ public class UploadController {
             String url = urlPrefix + filename;
             return Result.success(url);
         } catch (IOException e) {
-            return Result.error(500, "上传失败: " + e.getMessage());
+            log.error("文件保存失败", e);
+            return Result.error(500, "上传失败，请稍后重试");
         }
     }
 
@@ -176,6 +193,57 @@ public class UploadController {
             return Result.badRequest("文件格式无法识别，请确认是 JPG/PNG/GIF/WEBP/BMP 图片");
         }
         return null;
+    }
+
+    /**
+     * 第四级：校验图片可解析且尺寸在安全范围内。
+     * WEBP 在标准 JDK 无 ImageIO 解码器，改为校验 RIFF/WEBP 结构头；其余格式用 ImageIO 读取尺寸。
+     */
+    private Result<String> validateImageContent(MultipartFile file, String ext) {
+        try {
+            if ("webp".equals(ext)) {
+                byte[] header = new byte[12];
+                try (InputStream is = file.getInputStream()) {
+                    if (is.readNBytes(header, 0, 12) < 12) {
+                        return Result.badRequest("文件格式无法识别，请确认是有效的 WEBP 图片");
+                    }
+                }
+                if (header[0] != 'R' || header[1] != 'I' || header[2] != 'F' || header[3] != 'F'
+                        || header[8] != 'W' || header[9] != 'E' || header[10] != 'B' || header[11] != 'P') {
+                    return Result.badRequest("文件格式无法识别，请确认是有效的 WEBP 图片");
+                }
+                return null;
+            }
+            try (InputStream is = file.getInputStream();
+                 ImageInputStream iis = ImageIO.createImageInputStream(is)) {
+                if (iis == null) {
+                    return Result.badRequest("图片解析失败，请更换图片后重试");
+                }
+                Iterator<ImageReader> readers = ImageIO.getImageReaders(iis);
+                if (!readers.hasNext()) {
+                    return Result.badRequest("图片解析失败，请确认文件是有效的 JPG/PNG/GIF/BMP 图片");
+                }
+                ImageReader reader = readers.next();
+                try {
+                    reader.setInput(iis, true, true);
+                    int width = reader.getWidth(0);
+                    int height = reader.getHeight(0);
+                    if (width <= 0 || height <= 0) {
+                        return Result.badRequest("图片尺寸无效");
+                    }
+                    if (width > MAX_IMAGE_DIMENSION || height > MAX_IMAGE_DIMENSION
+                            || (long) width * height > MAX_IMAGE_PIXELS) {
+                        return Result.badRequest("图片尺寸过大（单边不超过 10000 像素，总像素不超过 2500 万）");
+                    }
+                } finally {
+                    reader.dispose();
+                }
+            }
+            return null;
+        } catch (IOException | RuntimeException e) {
+            log.warn("图片内容校验失败: {}", e.getMessage());
+            return Result.badRequest("图片解析失败，请更换图片后重试");
+        }
     }
 
     /** 通过文件头反推真实格式 */

@@ -96,8 +96,8 @@ const pageSize = ref(12)
 
 function formatDate(t) {
   if (!t) return '-'
-  const s = typeof t === 'string' ? t : (t.replace ? t.replace('T', ' ').substring(0, 10) : '')
-  return s
+  const s = String(t).replace('T', ' ')
+  return s.substring(0, 10)
 }
 
 function preview(content) {

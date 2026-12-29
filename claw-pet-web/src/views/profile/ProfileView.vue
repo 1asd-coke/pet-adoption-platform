@@ -88,7 +88,6 @@
             {{ saving ? '保存中...' : '保存修改' }}
           </button>
           <button class="ghost-btn" @click="resetForm">重置</button>
-          <button class="ghost-btn" @click="showSampleDialog = true" style="margin-left:8px">示例数据</button>
         </el-form-item>
       </el-form>
     </div>
@@ -147,20 +146,6 @@
       </div>
     </div>
 
-    <!-- 示例数据弹窗 -->
-    <el-dialog v-model="showSampleDialog" title="示例个人信息（点击填入或复制）" width="680px">
-      <div class="sample-list">
-        <div v-for="(s, i) in sampleData" :key="i" class="sample-item">
-          <div class="sample-head">第 {{ i + 1 }} 组</div>
-          <textarea readonly class="sample-text" :value="formatSample(s)" rows="5"></textarea>
-          <div class="sample-actions">
-            <button class="primary-btn" @click="fillSample(s)">填入此组</button>
-            <button class="ghost-btn" @click="copySample(s)">复制</button>
-          </div>
-        </div>
-      </div>
-    </el-dialog>
-
     <!-- 修改密码 -->
     <div v-show="activeTab === 'password'" class="content-card">
       <div class="card-head">
@@ -206,7 +191,7 @@
       </div>
 
       <div class="form-group">
-        <label>新密码（至少6位）</label>
+        <label>新密码（8-64 位，含字母和数字）</label>
         <el-input v-model="pwdForm.newPassword" type="password" placeholder="请输入新密码" show-password size="large" />
       </div>
       <div class="form-group">
@@ -263,7 +248,10 @@ function initForm() {
 }
 
 function handleAvatarSuccess(res) {
-  if (res.code === 200 && res.data) { form.avatar = res.data; ElMessage.success('头像更新成功') }
+  if (res.code === 200 && res.data) {
+    form.avatar = res.data
+    ElMessage.success('头像已上传，请点击保存修改')
+  }
 }
 function beforeAvatarUpload(file) {
   const isImage = file.type.startsWith('image/')
@@ -343,8 +331,11 @@ const pwdSecAnswer = ref('')
 const pwdForm = reactive({ currentPassword: '', newPassword: '', confirmPassword: '' })
 
 async function handleChangePwd() {
-  if (!pwdForm.newPassword || pwdForm.newPassword.length < 6) {
-    return ElMessage.warning('新密码不能少于6位')
+  if (!pwdForm.newPassword || pwdForm.newPassword.length < 8 || pwdForm.newPassword.length > 64) {
+    return ElMessage.warning('新密码需为 8-64 位')
+  }
+  if (!/^(?=.*[A-Za-z])(?=.*\d).+$/.test(pwdForm.newPassword)) {
+    return ElMessage.warning('新密码需同时包含字母和数字')
   }
   if (pwdForm.newPassword !== pwdForm.confirmPassword) {
     return ElMessage.warning('两次输入的密码不一致')
@@ -357,15 +348,15 @@ async function handleChangePwd() {
         return ElMessage.warning('请输入当前密码')
       }
       // 直接用 token 修改
-      await changePassword({ username: userStore.username, oldPassword: pwdForm.currentPassword, newPassword: pwdForm.newPassword })
+      await changePassword({ oldPassword: pwdForm.currentPassword, newPassword: pwdForm.newPassword })
     } else {
       if (!pwdSecQuestionId.value) return ElMessage.warning('请选择密保问题')
       if (!pwdSecAnswer.value) return ElMessage.warning('请输入密保答案')
-      // 用密保问题验证身份
-      const { verifyAnswer } = await import('@/api/auth')
+      // 用密保问题验证身份，拿到一次性重置 token 后重置密码
+      const { verifyAnswer, resetPassword } = await import('@/api/auth')
       const res = await verifyAnswer(userStore.username, pwdSecQuestionId.value, pwdSecAnswer.value)
       if (res.code !== 200) throw new Error(res.message || '密保验证失败')
-      await changePassword({ username: userStore.username, oldPassword: '', newPassword: pwdForm.newPassword })
+      await resetPassword(res.data, pwdForm.newPassword)
     }
     ElMessage.success('密码修改成功，请重新登录')
     userStore.logout()
@@ -386,33 +377,6 @@ onMounted(async () => {
   await loadSecurityQuestions()
   loading.value = false
 })
-
-// ====== 示例数据 ======
-const showSampleDialog = ref(false)
-const sampleData = [
-  { nickname: '微风', phone: '13812345678', realName: '张伟', idCard: '110101199003078917', address: '北京市东城区王府井大街88号' },
-  { nickname: '小溪', phone: '13987654321', realName: '李娜', idCard: '31011519920515432X', address: '上海市浦东新区世纪大道100号' },
-  { nickname: '向阳', phone: '15611112222', realName: '王强', idCard: '440305198807120035', address: '广东省深圳市南山区科技园路3号' },
-  { nickname: '木棉', phone: '18899998888', realName: '刘洋', idCard: '330106199412096218', address: '浙江省杭州市西湖区文三路200号' },
-  { nickname: '暖阳', phone: '17755667788', realName: '陈敏', idCard: '510104198611233324', address: '四川省成都市锦江区春熙路50号' }
-]
-function formatSample(s) {
-  return '昵称：' + s.nickname + '\n手机号：' + s.phone + '\n真实姓名：' + s.realName + '\n身份证号：' + s.idCard + '\n居住地址：' + s.address
-}
-function fillSample(s) {
-  Object.assign(form, s)
-  showSampleDialog.value = false
-  ElMessage.success('已填入示例数据')
-}
-async function copySample(s) {
-  const text = formatSample(s)
-  try {
-    await navigator.clipboard.writeText(text)
-    ElMessage.success('已复制到剪贴板')
-  } catch {
-    ElMessage.error('复制失败，请手动选中复制')
-  }
-}
 </script>
 
 <style scoped>
@@ -420,9 +384,10 @@ async function copySample(s) {
 
 /* ===== Hero ===== */
 .profile-hero {
-  background: rgba(255, 255, 255, 0.5);
+  background: var(--bg-card);
+  background: color-mix(in srgb, var(--bg-card) 76%, transparent);
   backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.6);
+  border: 1px solid var(--border-light);
   border-radius: 24px;
   padding: 24px 32px;
   margin-bottom: 16px;
@@ -442,7 +407,7 @@ async function copySample(s) {
 .avatar-upload { position: absolute; bottom: 0; right: 0; }
 .change-btn {
   display: flex; align-items: center; gap: 3px;
-  background: #fff;
+  background: var(--bg-card);
   border: 1px solid var(--border-light);
   padding: 3px 8px;
   border-radius: 14px;
@@ -471,8 +436,8 @@ async function copySample(s) {
   font-size: 12px;
   font-weight: 500;
 }
-.tag-role { background: rgba(212, 120, 158, 0.1); color: var(--brand-primary); }
-.tag-role.role-admin { background: rgba(255, 94, 138, 0.1); color: #ff5e8a; }
+.tag-role { background: var(--surface-primary); color: var(--brand-primary); }
+.tag-role.role-admin { background: rgba(255, 59, 48, 0.1); color: var(--color-danger); }
 .tag-auth { background: rgba(120, 120, 120, 0.08); color: var(--text-secondary); }
 .tag-auth.auth-pending { background: rgba(255, 149, 0, 0.1); color: #ff9500; }
 .tag-auth.auth-verified { background: rgba(52, 199, 89, 0.1); color: #34c759; }
@@ -483,12 +448,14 @@ async function copySample(s) {
   display: flex;
   gap: 8px;
   margin-bottom: 16px;
-  background: rgba(255, 255, 255, 0.4);
+  background: var(--bg-card);
+  background: color-mix(in srgb, var(--bg-card) 72%, transparent);
   backdrop-filter: blur(12px);
   border-radius: 14px;
   padding: 4px;
-  border: 1px solid rgba(255, 255, 255, 0.5);
+  border: 1px solid var(--border-light);
   animation: slideDown 0.5s ease 0.1s both;
+  overflow-x: auto;
 }
 .tab-btn {
   flex: 1;
@@ -503,10 +470,12 @@ async function copySample(s) {
   cursor: pointer;
   transition: all 0.25s ease;
   font-family: inherit;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .tab-btn:hover { color: var(--text-primary); }
 .tab-btn.active {
-  background: #fff;
+  background: var(--bg-card);
   color: var(--brand-primary);
   font-weight: 600;
   box-shadow: 0 2px 8px var(--shadow-primary-hover);
@@ -515,9 +484,10 @@ async function copySample(s) {
 
 /* ===== Content Card ===== */
 .content-card {
-  background: rgba(255, 255, 255, 0.5);
+  background: var(--bg-card);
+  background: color-mix(in srgb, var(--bg-card) 76%, transparent);
   backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.6);
+  border: 1px solid var(--border-light);
   border-radius: 24px;
   padding: 32px;
   box-shadow: 0 8px 32px var(--surface-primary);
@@ -556,7 +526,7 @@ async function copySample(s) {
 .sec-item {
   display: flex; align-items: center; gap: 14px;
   padding: 14px 18px;
-  background: #fff;
+  background: var(--bg-card);
   border-radius: 14px;
   border: 0.5px solid var(--border-light);
   transition: all 0.25s ease;
@@ -574,10 +544,10 @@ async function copySample(s) {
 }
 .sec-content { flex: 1; }
 .sec-q { font-size: 14px; color: var(--text-primary); font-weight: 500; }
-.sec-meta { font-size: 11px; color: #b0a8c0; margin-top: 2px; }
+.sec-meta { font-size: 11px; color: var(--text-tertiary); margin-top: 2px; }
 .text-danger {
   background: none; border: none;
-  color: #ff5e8a; font-size: 12px;
+  color: var(--color-danger); font-size: 12px;
   cursor: pointer;
   display: flex; align-items: center; gap: 4px;
   padding: 4px 10px;
@@ -585,7 +555,7 @@ async function copySample(s) {
   transition: all 0.2s;
   font-family: inherit;
 }
-.text-danger:hover { background: rgba(255, 94, 138, 0.1); }
+.text-danger:hover { background: rgba(255, 59, 48, 0.1); }
 
 .empty-state {
   text-align: center;
@@ -602,7 +572,7 @@ async function copySample(s) {
   padding: 20px;
   background: var(--surface-primary);
   border-radius: 16px;
-  border: 1px dashed #e8a0c8;
+  border: 1px dashed var(--border-color);
 }
 .add-title {
   font-size: 13px;
@@ -636,7 +606,7 @@ async function copySample(s) {
 }
 .mode-btn:hover:not(:disabled) { color: var(--brand-primary); }
 .mode-btn.active {
-  background: #fff;
+  background: var(--bg-card);
   color: var(--brand-primary);
   box-shadow: 0 2px 8px var(--shadow-primary-hover);
 }
@@ -672,7 +642,7 @@ async function copySample(s) {
   transform: translateY(-2px);
   box-shadow: 0 8px 20px var(--shadow-primary-40);
 }
-.primary-btn:disabled { background: #c4b8d8; cursor: not-allowed; box-shadow: none; }
+.primary-btn:disabled { background: var(--text-tertiary); cursor: not-allowed; box-shadow: none; }
 .ghost-btn {
   background: transparent;
   border: 1px solid var(--border-light);
@@ -685,19 +655,7 @@ async function copySample(s) {
   font-family: inherit;
   transition: all 0.2s;
 }
-.ghost-btn:hover { background: var(--brand-primary-light); color: var(--text-primary); border-color: #e8a0c8; }
-
-/* ===== Sample Data Dialog ===== */
-.sample-list { display: flex; flex-direction: column; gap: 14px; max-height: 60vh; overflow-y: auto; padding-right: 4px; }
-.sample-item { background: #f8f6fb; border-radius: 12px; padding: 14px 16px; border: 1px solid #efe9f4; }
-.sample-head { font-size: 13px; font-weight: 600; color: var(--brand-primary); margin-bottom: 8px; }
-.sample-text {
-  width: 100%; font-family: 'Consolas', 'Monaco', monospace; font-size: 12px;
-  border: 1px solid #e8e0ef; border-radius: 8px; padding: 10px 12px;
-  background: #fff; resize: none; line-height: 1.7;
-  color: var(--text-primary);
-}
-.sample-actions { margin-top: 10px; display: flex; gap: 8px; }
+.ghost-btn:hover { background: var(--brand-primary-light); color: var(--text-primary); border-color: var(--border-color); }
 
 @keyframes slideDown {
   from { opacity: 0; transform: translateY(-10px); }
@@ -705,9 +663,13 @@ async function copySample(s) {
 }
 
 @media (max-width: 768px) {
+  .profile-page { padding: 12px 12px 40px; }
+  .profile-hero { padding: 20px; }
   .hero-inner { flex-direction: column; text-align: center; gap: 16px; }
   .hero-tags { justify-content: center; }
   .content-card { padding: 20px; }
   .card-head { flex-direction: column; gap: 12px; }
+  .tab-btn { flex: 0 0 auto; padding: 10px 14px; }
+  .verify-mode { flex-direction: column; }
 }
 </style>

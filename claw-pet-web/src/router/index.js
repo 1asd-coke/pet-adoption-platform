@@ -39,7 +39,9 @@ const routes = [
       { path: '/tip', component: () => import('@/views/tip/TipList.vue') },
       { path: '/tip/:id', component: () => import('@/views/tip/TipDetail.vue') },
       { path: '/adoption-stories', component: () => import('@/views/story/AdoptionStory.vue') },
-      { path: '/story/editor', component: () => import('@/views/story/StoryEditor.vue') }
+      { path: '/story/editor', component: () => import('@/views/story/StoryEditor.vue') },
+      { path: '/terms', component: () => import('@/views/legal/LegalPage.vue') },
+      { path: '/privacy', component: () => import('@/views/legal/LegalPage.vue') }
     ]
   },
   // 后台管理路由 - 统一使用 AdminLayout 包裹
@@ -57,7 +59,8 @@ const routes = [
       { path: '/admin/shelter-edit', component: () => import('@/views/admin/ShelterEdit.vue') },
       { path: '/admin/guide-manage', component: () => import('@/views/admin/GuideManage.vue') },
       { path: '/admin/tip-manage', component: () => import('@/views/admin/TipManage.vue') },
-      { path: '/admin/story-manage', component: () => import('@/views/admin/StoryManage.vue') }
+      { path: '/admin/story-manage', component: () => import('@/views/admin/StoryManage.vue') },
+      { path: '/admin/trust', component: () => import('@/views/admin/TrustManage.vue') }
     ]
   }
 ]
@@ -73,7 +76,16 @@ const router = createRouter({
   }
 })
 
-// 全局守卫：管理后台需登录 + 校验 JWT 是否过期
+// 解码 JWT payload（兼容 base64url 的 -/_ 与缺失的 padding）
+export function decodeJwtPayload(token) {
+  const part = token.split('.')[1]
+  if (!part) throw new Error('invalid token')
+  const base64 = part.replace(/-/g, '+').replace(/_/g, '/')
+  const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4)
+  return JSON.parse(atob(padded))
+}
+
+// 全局守卫：管理后台需登录 + 校验 JWT 是否过期 + 校验管理员角色
 router.beforeEach((to, from, next) => {
   const token = localStorage.getItem('token')
   if (to.path.startsWith('/admin')) {
@@ -82,18 +94,22 @@ router.beforeEach((to, from, next) => {
       ElMessage.error('请先登录')
       return next('/login')
     }
-    // 校验 token 是否过期（解码 JWT payload 中的 exp 字段）
     try {
-      const payload = JSON.parse(atob(token.split('.')[1]))
+      const payload = decodeJwtPayload(token)
       if (payload.exp * 1000 < Date.now()) {
         localStorage.removeItem('token')
         localStorage.removeItem('user')
         ElMessage.error('登录已过期，请重新登录')
         return next('/login')
       }
+      if (String(payload.role || '').toLowerCase() !== 'admin') {
+        ElMessage.error('无权访问管理后台')
+        return next('/home')
+      }
     } catch {
       // token 格式异常，清除并跳转登录
       localStorage.removeItem('token')
+      localStorage.removeItem('user')
       return next('/login')
     }
   }

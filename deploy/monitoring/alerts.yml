@@ -1,0 +1,128 @@
+groups:
+  - name: claw-pet-availability
+    rules:
+      - alert: ClawPetBackendDown
+        expr: up{job="claw-pet-backend"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          service: claw-pet-backend
+        annotations:
+          summary: "Claw Pet 后端不可用"
+          description: "Prometheus 连续 1 分钟无法抓取 backend:8081/actuator/prometheus（实例 {{ $labels.instance }}）。请检查后端容器、MySQL/Redis 依赖与 /actuator/health。"
+
+      - alert: ClawPetMysqlDown
+        expr: mysql_up{job="mysql-exporter"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          service: mysql
+        annotations:
+          summary: "MySQL 不可用"
+          description: "mysqld-exporter 报告 mysql_up=0，数据库连接失败或账号密码异常。"
+
+      - alert: ClawPetRedisDown
+        expr: redis_up{job="redis-exporter"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          service: redis
+        annotations:
+          summary: "Redis 不可用"
+          description: "redis-exporter 报告 redis_up=0，缓存/验证码/WS 票据/限流计数将不可用。"
+
+  - name: claw-pet-http
+    rules:
+      - alert: ClawPetHigh5xxRate
+        expr: |
+          sum(rate(http_server_requests_seconds_count{job="claw-pet-backend",status=~"5.."}[5m]))
+          /
+          clamp_min(sum(rate(http_server_requests_seconds_count{job="claw-pet-backend"}[5m])), 0.001)
+          > 0.05
+        for: 5m
+        labels:
+          severity: warning
+          service: claw-pet-backend
+        annotations:
+          summary: "后端 5xx 比例超过 5%"
+          description: "近 5 分钟 5xx 请求占比 {{ $value | humanizePercentage }}，请查看后端日志（按 request_id 关联）与 /actuator/health。"
+
+      - alert: ClawPetHighP95Latency
+        expr: |
+          histogram_quantile(0.95,
+            sum(rate(http_server_requests_seconds_bucket{job="claw-pet-backend"}[5m])) by (le)
+          ) > 2
+        for: 5m
+        labels:
+          severity: warning
+          service: claw-pet-backend
+        annotations:
+          summary: "后端 P95 延迟超过 2 秒"
+          description: "近 5 分钟 P95 延迟 {{ $value | humanizeDuration }}，请检查慢 SQL、热点行锁与 GC。"
+
+      - alert: ClawPetRateLimitedSpike
+        expr: sum(rate(http_server_requests_seconds_count{job="claw-pet-backend",status="429"}[5m])) > 1
+        for: 5m
+        labels:
+          severity: warning
+          service: claw-pet-backend
+        annotations:
+          summary: "429 限流请求明显增多"
+          description: "近 5 分钟 429 请求超过 1 r/s，可能存在暴力登录、爬虫或突发流量。"
+
+  - name: claw-pet-jvm
+    rules:
+      - alert: ClawPetJvmHeapHigh
+        expr: |
+          sum(jvm_memory_used_bytes{job="claw-pet-backend",area="heap"})
+          /
+          clamp_min(sum(jvm_memory_max_bytes{job="claw-pet-backend",area="heap"}), 1)
+          > 0.9
+        for: 10m
+        labels:
+          severity: warning
+          service: claw-pet-backend
+        annotations:
+          summary: "JVM 堆内存使用率超过 90%"
+          description: "JVM 堆内存持续 10 分钟高于 90%（{{ $value | humanizePercentage }}），请检查内存泄漏或调整 JAVA_OPTS。"
+
+      - alert: ClawPetJvmGcPauseHigh
+        expr: |
+          rate(jvm_gc_pause_seconds_sum{job="claw-pet-backend"}[5m])
+          /
+          clamp_min(rate(jvm_gc_pause_seconds_count{job="claw-pet-backend"}[5m]), 0.001)
+          > 0.5
+        for: 10m
+        labels:
+          severity: warning
+          service: claw-pet-backend
+        annotations:
+          summary: "JVM 平均 GC 暂停超过 500ms"
+          description: "近 5 分钟平均 GC 暂停 {{ $value | humanizeDuration }}，可能导致接口延迟抖动。"
+
+  - name: claw-pet-host
+    rules:
+      - alert: ClawPetHostDiskSpaceLow
+        expr: |
+          node_filesystem_avail_bytes{job="node-exporter",mountpoint="/",fstype!~"tmpfs|overlay"}
+          /
+          node_filesystem_size_bytes{job="node-exporter",mountpoint="/",fstype!~"tmpfs|overlay"}
+          < 0.15
+        for: 10m
+        labels:
+          severity: warning
+          service: host
+        annotations:
+          summary: "主机磁盘可用空间低于 15%"
+          description: "根分区可用空间仅剩 {{ $value | humanizePercentage }}，请清理日志/备份或扩容。"
+
+      - alert: ClawPetHostMemoryHigh
+        expr: |
+          (1 - node_memory_MemAvailable_bytes{job="node-exporter"} / node_memory_MemTotal_bytes{job="node-exporter"}) > 0.9
+        for: 10m
+        labels:
+          severity: warning
+          service: host
+        annotations:
+          summary: "主机内存使用率超过 90%"
+          description: "主机可用内存不足，可能导致容器被 OOM Kill。"

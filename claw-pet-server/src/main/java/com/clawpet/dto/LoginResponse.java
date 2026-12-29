@@ -12,15 +12,15 @@ public class LoginResponse {
     /** 登录用户信息 */
     private UserInfo user;
 
+    /**
+     * 登录响应中的用户信息：只包含界面渲染所需的最小字段，
+     * 手机号/真实姓名/身份证/住址等 PII 不在登录响应中返回，个人资料页通过 /api/auth/me 获取。
+     */
     @Data
     public static class UserInfo {
         private Long id;
         private String username;
         private String nickname;
-        private String phone;
-        private String realName;
-        private String idCard;
-        private String address;
         /** 头像 URL */
         private String avatar;
         /** 实名认证状态：unauth / verified */

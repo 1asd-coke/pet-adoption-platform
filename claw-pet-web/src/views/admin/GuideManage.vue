@@ -120,7 +120,7 @@
     </div>
 
     <!-- 预览弹窗 -->
-    <el-dialog v-model="showPreview" title="前台展示预览" width="640px" align-center>
+    <el-dialog v-model="showPreview" title="前台展示预览" width="min(640px, calc(100vw - 24px))" align-center>
       <div class="preview-frame">
         <template v-for="sec in previewSections" :key="sec.key">
           <div class="preview-section">
@@ -208,8 +208,7 @@ async function load() {
     currentIndex.value = 0
     const latest = rows.map(r => r.updatedAt).filter(Boolean).sort().pop()
     if (latest) lastSavedAt.value = String(latest).replace('T', ' ').substring(0, 19)
-  } catch (e) {
-    console.error('[须知加载] 失败:', e)
+  } catch {
     sections.value = [makeSection(null)]
     currentIndex.value = 0
   } finally {
@@ -314,7 +313,6 @@ async function handleSave() {
       currentIndex.value = Math.min(prevIndex, sections.value.length - 1)
     }
   } catch (e) {
-    console.error('[须知保存] 失败:', e)
     ElMessage.error('保存失败：' + (e?.message || '未知错误'))
   } finally {
     saving.value = false

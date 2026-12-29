@@ -29,10 +29,10 @@
             @click="goToPet(fav)"
           >
             <div class="fav-cover-wrap">
-              <img :src="fav.petImageUrls?.[0] || defaultCover" class="fav-cover" />
+              <img :src="fav.petImageUrls?.[0] || defaultCover" class="fav-cover" @error="onCoverError" />
               <span class="fav-status" :class="`status-${fav.petStatus}`">
                 <span class="status-dot"></span>
-                {{ fav.petStatus === 'available' ? '待领养' : fav.petStatus === 'adopting' ? '领养中' : '已领养' }}
+                {{ statusLabel(fav.petStatus) }}
               </span>
               <button class="remove-btn" @click.stop="handleRemove(fav)" title="取消收藏">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-2 14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
@@ -42,8 +42,8 @@
               <h4 class="fav-name">{{ fav.petName || '未知' }}</h4>
               <p class="fav-breed">{{ fav.breed || '未知品种' }}</p>
               <div class="fav-meta">
-                <span v-if="fav.petAge" class="fav-tag">{{ fav.petAge }}岁</span>
-                <span v-if="fav.petWeight" class="fav-tag">{{ fav.petWeight }}kg</span>
+                <span v-if="fav.petAge" class="fav-tag">{{ ageText(fav.petAge) }}</span>
+                <span v-if="fav.petWeight" class="fav-tag">{{ weightText(fav.petWeight) }}</span>
                 <span v-if="fav.petGender" class="fav-tag" :class="`gender-${fav.petGender}`">
                   {{ fav.petGender === 'male' ? '♂' : '♀' }}
                 </span>
@@ -74,12 +74,23 @@
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { listFavorites, removeFavorite } from '@/api/favorite'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { ageText, weightText } from '@/utils/format'
+import { PET_PLACEHOLDER } from '@/utils/placeholder'
 
 const router = useRouter()
-const defaultCover = 'https://via.placeholder.com/200x160?text=No+Image'
+const defaultCover = PET_PLACEHOLDER
 const loading = ref(false)
 const favorites = ref([])
+
+function statusLabel(status) {
+  return { available: '待领养', adopting: '领养中', adopted: '已领养', offline: '已下架' }[status] || status || '未知'
+}
+
+function onCoverError(e) {
+  e.target.onerror = null
+  e.target.src = defaultCover
+}
 
 async function loadList() {
   loading.value = true
@@ -97,6 +108,7 @@ function goToPet(fav) {
 
 async function handleRemove(fav) {
   try {
+    await ElMessageBox.confirm('确定取消收藏这只宠物吗？', '提示', { type: 'warning' })
     await removeFavorite(fav.petId || fav.id)
     ElMessage.success('已取消收藏')
     favorites.value = favorites.value.filter(f => f.id !== fav.id)
@@ -165,9 +177,10 @@ onMounted(loadList)
   gap: 18px;
 }
 .fav-card {
-  background: rgba(255, 255, 255, 0.6);
+  background: var(--bg-card);
+  background: color-mix(in srgb, var(--bg-card) 74%, transparent);
   backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.6);
+  border: 1px solid var(--border-light);
   border-radius: 18px;
   overflow: hidden;
   cursor: pointer;
@@ -175,12 +188,12 @@ onMounted(loadList)
   opacity: 0;
   transform: translateY(20px);
   animation: cardSlide 0.5s ease forwards;
-  box-shadow: 0 2px 8px rgba(120, 90, 200, 0.05);
+  box-shadow: 0 2px 8px var(--shadow-primary);
 }
 .fav-card:hover {
   transform: translateY(-6px);
   box-shadow: 0 16px 40px var(--shadow-primary-hover);
-  background: rgba(255, 255, 255, 0.85);
+  background: var(--bg-card);
 }
 .fav-card:hover .fav-cover { transform: scale(1.08); }
 .fav-card:hover .remove-btn { opacity: 1; }
@@ -194,7 +207,7 @@ onMounted(loadList)
   width: 100%;
   aspect-ratio: 1;
   overflow: hidden;
-  background: #f0eaf6;
+  background: var(--bg-secondary);
 }
 .fav-cover {
   width: 100%; height: 100%;
@@ -220,6 +233,8 @@ onMounted(loadList)
 .status-adopting .status-dot { background: #ff9500; }
 .status-adopted { color: #34c759; }
 .status-adopted .status-dot { background: #34c759; }
+.status-offline { color: var(--text-secondary); }
+.status-offline .status-dot { background: var(--text-tertiary); }
 
 .remove-btn {
   position: absolute;
@@ -228,15 +243,15 @@ onMounted(loadList)
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.9);
   backdrop-filter: blur(8px);
-  border: 0.5px solid rgba(255, 94, 138, 0.3);
-  color: #ff5e8a;
+  border: 0.5px solid var(--border-light);
+  color: var(--color-danger);
   cursor: pointer;
   display: flex; align-items: center; justify-content: center;
   opacity: 0;
   transition: all 0.25s ease;
 }
 .remove-btn:hover {
-  background: #ff5e8a;
+  background: var(--color-danger);
   color: #fff;
   transform: scale(1.1);
 }
@@ -269,7 +284,7 @@ onMounted(loadList)
 }
 .fav-tag.gender { font-size: 13px; padding: 0 4px; background: transparent; }
 .fav-tag.gender-male { color: #378add; }
-.fav-tag.gender-female { color: #ff5e8a; }
+.fav-tag.gender-female { color: var(--brand-primary); }
 
 /* ===== Empty ===== */
 .empty-state {

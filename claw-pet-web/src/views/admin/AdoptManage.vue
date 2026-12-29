@@ -3,31 +3,33 @@
     <!-- 统计卡片 -->
     <div class="stats-row">
       <div class="stat-mini stat-total" @click="resetFilter">
-        <div class="mini-num">{{ appList.length }}</div>
+        <div class="mini-num">{{ totalApps }}</div>
         <div class="mini-label">全部申请</div>
       </div>
-      <div class="stat-mini stat-pending" @click="statusFilter = 'pending'">
-        <div class="mini-num">{{ listByStatus('pending').length }}</div>
+      <div class="stat-mini stat-pending" @click="applyStatusFilter('pending')">
+        <div class="mini-num">{{ statusCounts.pending }}</div>
         <div class="mini-label">待审核</div>
       </div>
-      <div class="stat-mini stat-approved" @click="statusFilter = 'approved'">
-        <div class="mini-num">{{ listByStatus('approved').length }}</div>
+      <div class="stat-mini stat-approved" @click="applyStatusFilter('approved')">
+        <div class="mini-num">{{ statusCounts.approved }}</div>
         <div class="mini-label">已通过</div>
       </div>
-      <div class="stat-mini stat-rejected" @click="statusFilter = 'rejected'">
-        <div class="mini-num">{{ listByStatus('rejected').length }}</div>
+      <div class="stat-mini stat-rejected" @click="applyStatusFilter('rejected')">
+        <div class="mini-num">{{ statusCounts.rejected }}</div>
         <div class="mini-label">已拒绝</div>
       </div>
     </div>
 
     <!-- 搜索栏 -->
     <div class="filter-bar">
-      <el-input v-model="keyword" placeholder="搜索申请人、宠物名、手机号" clearable style="width:300px" size="default" @keyup.enter="loadList" />
+      <el-input v-model="keyword" placeholder="搜索当前页申请人/宠物名/手机号" clearable class="filter-keyword" size="default" />
       <div class="filter-right">
-        <el-select v-model="statusFilter" placeholder="全部状态" clearable style="width:130px" @change="loadList">
+        <el-select v-model="statusFilter" placeholder="全部状态" clearable style="width:130px" @change="onFilterChange">
           <el-option label="待审核" value="pending" />
           <el-option label="已通过" value="approved" />
           <el-option label="已拒绝" value="rejected" />
+          <el-option label="已取消" value="cancelled" />
+          <el-option label="已过期" value="expired" />
         </el-select>
       </div>
     </div>
@@ -68,17 +70,27 @@
               @click="openReviewDialog(row)"
             >审核</el-button>
             <el-tag v-else-if="row.status === 'approved'" type="success" size="small">已通过</el-tag>
-            <el-button v-else-if="row.status === 'rejected'" size="small" link type="info" @click="showRejectReason(row)">原因</el-button>
+            <el-button v-else-if="['rejected', 'cancelled', 'expired'].includes(row.status)" size="small" link type="info" @click="showRejectReason(row)">原因</el-button>
           </template>
         </el-table-column>
         <template #empty>
           <div class="inline-empty">暂无数据</div>
         </template>
       </el-table>
+      <div v-if="total > size" class="pagination-wrap">
+        <el-pagination
+          v-model:current-page="page"
+          :page-size="size"
+          :total="total"
+          layout="prev, pager, next"
+          @current-change="loadList"
+          background
+        />
+      </div>
     </el-card>
 
     <!-- Review Dialog -->
-    <el-dialog v-model="reviewVisible" width="640px" :show-close="false" align-center custom-class="review-dialog">
+    <el-dialog v-model="reviewVisible" width="min(640px, calc(100vw - 24px))" :show-close="false" align-center custom-class="review-dialog">
       <template #header>
         <div class="review-header">
           <div class="review-header-left">
@@ -148,11 +160,19 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { listApplications, reviewApplication, getApplication } from '@/api/adopt'
+import { getDashboardStats } from '@/api/stats'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 const loading = ref(false)
 const reviewLoading = ref(false)
 const appList = ref([])
+const page = ref(1)
+const size = ref(10)
+const total = ref(0)
+const statusCounts = ref({ pending: 0, approved: 0, rejected: 0, cancelled: 0, expired: 0 })
+const totalApps = computed(() =>
+  Object.values(statusCounts.value).reduce((sum, n) => sum + Number(n || 0), 0)
+)
 const reviewVisible = ref(false)
 const showRejectInput = ref(false)
 const reviewData = ref({})
@@ -160,13 +180,8 @@ const rejectReason = ref('')
 const keyword = ref('')
 const statusFilter = ref('')
 
-function listByStatus(status) {
-  return appList.value.filter(a => a.status === status)
-}
-
 const filteredList = computed(() => {
   let list = appList.value
-  if (statusFilter.value) list = list.filter(a => a.status === statusFilter.value)
   if (keyword.value) {
     const kw = keyword.value.toLowerCase()
     list = list.filter(a =>
@@ -179,21 +194,51 @@ const filteredList = computed(() => {
 })
 
 function statusTagType(status) {
-  return { pending: 'warning', approved: 'success', rejected: 'info' }[status] || 'info'
+  return { pending: 'warning', approved: 'success', rejected: 'info', cancelled: 'info', expired: 'danger' }[status] || 'info'
 }
 function statusLabel(status) {
-  return { pending: '待审核', approved: '已通过', rejected: '已拒绝' }[status] || status
+  return { pending: '待审核', approved: '已通过', rejected: '已拒绝', cancelled: '已取消', expired: '已过期' }[status] || status
 }
+function applyStatusFilter(status) {
+  statusFilter.value = status
+  page.value = 1
+  loadList()
+}
+
+function onFilterChange() {
+  page.value = 1
+  loadList()
+}
+
 function resetFilter() {
   keyword.value = ''
   statusFilter.value = ''
+  page.value = 1
+  loadList()
+}
+
+async function loadStats() {
+  try {
+    const res = await getDashboardStats()
+    const dist = res.data?.statusDistribution || {}
+    statusCounts.value = {
+      pending: dist.pending || 0,
+      approved: dist.approved || 0,
+      rejected: dist.rejected || 0,
+      cancelled: dist.cancelled || 0,
+      expired: dist.expired || 0
+    }
+  } catch { /* 统计失败不影响列表 */ }
 }
 
 async function loadList() {
   loading.value = true
   try {
-    const res = await listApplications({})
+    const params = { page: page.value, size: size.value }
+    if (statusFilter.value) params.status = statusFilter.value
+    const res = await listApplications(params)
     appList.value = res.data?.records || res.data || []
+    total.value = res.data?.total || 0
   } finally {
     loading.value = false
   }
@@ -210,6 +255,10 @@ async function openReviewDialog(row) {
 }
 
 async function handleReview(status) {
+  if (status === 'rejected' && !rejectReason.value.trim()) {
+    ElMessage.warning('请填写拒绝原因')
+    return
+  }
   reviewLoading.value = true
   try {
     await reviewApplication({
@@ -220,6 +269,7 @@ async function handleReview(status) {
     ElMessage.success(status === 'approved' ? '已通过' : '已拒绝')
     reviewVisible.value = false
     loadList()
+    loadStats()
   } finally {
     reviewLoading.value = false
   }
@@ -241,7 +291,10 @@ function showRejectReason(row) {
   )
 }
 
-onMounted(loadList)
+onMounted(() => {
+  loadList()
+  loadStats()
+})
 </script>
 
 <style scoped>
@@ -532,16 +585,31 @@ onMounted(loadList)
   align-items: center;
   gap: 10px;
   margin-bottom: 12px;
-  background: #fff;
+  background: var(--bg-card);
   padding: 12px 16px;
   border-radius: 12px;
   border: 0.5px solid var(--border-light);
+  flex-wrap: wrap;
 }
+.filter-keyword { width: 300px; max-width: 100%; }
 .filter-right {
   display: flex;
   align-items: center;
   gap: 8px;
   margin-left: auto;
+}
+.pagination-wrap {
+  display: flex;
+  justify-content: center;
+  padding: 16px 0 4px;
+}
+@media (max-width: 768px) {
+  .stats-row { flex-wrap: wrap; gap: 8px; }
+  .stat-mini { flex: 1 1 calc(50% - 8px); padding: 12px; }
+  .mini-num { font-size: 22px; }
+  .filter-keyword { width: 100%; }
+  .filter-right { margin-left: 0; width: 100%; }
+  .filter-right .el-select { flex: 1; width: auto !important; }
 }
 
 /* 表格 */

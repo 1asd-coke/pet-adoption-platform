@@ -1,5 +1,7 @@
 package com.clawpet.service.impl;
 
+import com.clawpet.common.BusinessException;
+
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.clawpet.entity.*;
 import com.clawpet.mapper.*;
@@ -74,8 +76,8 @@ public class AdoptionStoryServiceImpl implements AdoptionStoryService {
     @Transactional
     public void publish(Long userId, Long recordId, String storyText) {
         AdoptRecord record = adoptRecordMapper.selectById(recordId);
-        if (record == null) throw new RuntimeException("领养记录不存在");
-        if (!userId.equals(record.getUserId())) throw new RuntimeException("无权操作");
+        if (record == null) throw BusinessException.notFound("领养记录不存在");
+        if (!userId.equals(record.getUserId())) throw BusinessException.forbidden("无权操作");
         if (!StringUtils.hasText(storyText)) throw new IllegalArgumentException("故事内容不能为空");
 
         // 不限制重复发布，同一只宠物可发布多篇故事
@@ -92,18 +94,38 @@ public class AdoptionStoryServiceImpl implements AdoptionStoryService {
     @Override
     @Transactional
     public void update(Long userId, Long recordId, String storyText) {
-        AdoptionStory story = storyMapper.selectOne(
-                new LambdaQueryWrapper<AdoptionStory>().eq(AdoptionStory::getRecordId, recordId));
-        if (story == null) throw new RuntimeException("还没有发布过故事");
-        if (!userId.equals(story.getUserId())) throw new RuntimeException("无权编辑");
+        List<AdoptionStory> stories = storyMapper.selectList(
+                new LambdaQueryWrapper<AdoptionStory>()
+                        .eq(AdoptionStory::getRecordId, recordId)
+                        .orderByDesc(AdoptionStory::getId));
+        if (stories.isEmpty()) throw BusinessException.notFound("还没有发布过故事");
+        if (stories.size() > 1) {
+            throw BusinessException.conflict("同一领养记录有多篇故事，请按故事 ID 编辑");
+        }
+        doUpdate(userId, stories.get(0), storyText);
+    }
+
+    @Override
+    @Transactional
+    public void updateStory(Long userId, Long storyId, String storyText) {
+        AdoptionStory story = storyMapper.selectById(storyId);
+        if (story == null) throw BusinessException.notFound("故事不存在");
+        doUpdate(userId, story, storyText);
+    }
+
+    private void doUpdate(Long userId, AdoptionStory story, String storyText) {
+        if (!userId.equals(story.getUserId())) throw BusinessException.forbidden("无权编辑");
+        if (!StringUtils.hasText(storyText)) throw new IllegalArgumentException("故事内容不能为空");
         story.setStory(storyText);
+        // 修改后需要管理员重新审核展示，避免未审核内容直接公开
+        story.setShowcase(0);
         storyMapper.updateById(story);
     }
 
     @Override
     public void toggleShowcase(Long id, boolean showcase) {
         AdoptionStory story = storyMapper.selectById(id);
-        if (story == null) throw new RuntimeException("故事不存在");
+        if (story == null) throw BusinessException.notFound("故事不存在");
         story.setShowcase(showcase ? 1 : 0);
         storyMapper.updateById(story);
     }
@@ -145,23 +167,18 @@ public class AdoptionStoryServiceImpl implements AdoptionStoryService {
 
         for (AdoptionStory s : list) {
             FollowupRecord fu = followupMap.get(s.getRecordId());
-            if (fu != null) {
-                s.setImages(parseImages(fu.getImages()));
-                if (fu.getFollowupTime() != null) {
-                    s.setFollowupTime(fu.getFollowupTime().format(DATE_FORMAT));
-                }
+            if (fu != null && fu.getFollowupTime() != null) {
+                s.setFollowupTime(fu.getFollowupTime().format(DATE_FORMAT));
             }
-            // 没回访时，回退到宠物封面图
-            if (s.getImages() == null || s.getImages().isEmpty()) {
-                List<PetImage> petImgs = petImageMapper.selectList(
-                        new LambdaQueryWrapper<PetImage>()
-                                .eq(PetImage::getPetId, s.getPetId())
-                                .orderByDesc(PetImage::getIsCover)
-                                .orderByAsc(PetImage::getSort)
-                );
-                if (!petImgs.isEmpty()) {
-                    s.setImages(java.util.Collections.singletonList(petImgs.get(0).getUrl()));
-                }
+            // 公开故事只展示宠物封面图；回访附件属于内部记录，不自动公开
+            List<PetImage> petImgs = petImageMapper.selectList(
+                    new LambdaQueryWrapper<PetImage>()
+                            .eq(PetImage::getPetId, s.getPetId())
+                            .orderByDesc(PetImage::getIsCover)
+                            .orderByAsc(PetImage::getSort)
+            );
+            if (!petImgs.isEmpty()) {
+                s.setImages(java.util.Collections.singletonList(petImgs.get(0).getUrl()));
             }
             PetInfo pet = petMap.get(s.getPetId());
             if (pet != null) {
@@ -178,15 +195,4 @@ public class AdoptionStoryServiceImpl implements AdoptionStoryService {
         }
     }
 
-    private List<String> parseImages(String json) {
-        if (json == null || json.isBlank()) return Collections.emptyList();
-        String trimmed = json.trim();
-        if (!trimmed.startsWith("[")) return Collections.emptyList();
-        trimmed = trimmed.replaceAll("[\\[\\]\"]", "");
-        if (trimmed.isEmpty()) return Collections.emptyList();
-        return Arrays.stream(trimmed.split(","))
-                .map(String::trim)
-                .filter(s -> !s.isEmpty())
-                .collect(Collectors.toList());
-    }
 }

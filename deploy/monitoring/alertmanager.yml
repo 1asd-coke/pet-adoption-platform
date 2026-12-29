@@ -1,0 +1,39 @@
+# Alertmanager 配置示例：默认通过 Webhook 推送（企业微信/钉钉/飞书/Slack 网关均可）
+# 生产请把 default-webhook 的 url 替换为实际告警接收地址；也可改用 email_configs（见文件末尾注释）。
+global:
+  resolve_timeout: 5m
+
+route:
+  group_by: ['alertname', 'severity', 'service']
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  receiver: default-webhook
+  routes:
+    - matchers:
+        - severity="critical"
+      receiver: default-webhook
+      repeat_interval: 1h
+
+inhibit_rules:
+  - source_matchers:
+      - alertname="ClawPetBackendDown"
+    target_matchers:
+      - service="claw-pet-backend"
+    equal: ['service']
+
+receivers:
+  - name: default-webhook
+    webhook_configs:
+      - url: 'https://alerts.example.com/claw-pet/webhook'
+        send_resolved: true
+
+# 邮件告警示例（按需启用并替换）：
+#  - name: ops-email
+#    email_configs:
+#      - to: 'ops@example.com'
+#        from: 'alertmanager@example.com'
+#        smarthost: 'smtp.example.com:587'
+#        auth_username: 'alertmanager@example.com'
+#        auth_password: 'CHANGE_ME'
+#        require_tls: true

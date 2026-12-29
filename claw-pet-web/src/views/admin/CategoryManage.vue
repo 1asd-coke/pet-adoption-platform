@@ -51,7 +51,7 @@
     </el-card>
 
     <!-- Add Dialog -->
-    <el-dialog v-model="addDialogVisible" width="500px" :show-close="false" align-center custom-class="cat-dialog">
+    <el-dialog v-model="addDialogVisible" width="min(500px, calc(100vw - 24px))" :show-close="false" align-center custom-class="cat-dialog">
       <template #header>
         <div class="cat-dialog-header">
           <div>
@@ -80,7 +80,7 @@
     </el-dialog>
 
     <!-- Edit Dialog -->
-    <el-dialog v-model="dialogVisible" title="编辑分类" width="500px">
+    <el-dialog v-model="dialogVisible" title="编辑分类" width="min(500px, calc(100vw - 24px))">
       <el-form :model="editForm" label-width="80px">
         <el-form-item label="名称" required>
           <el-input v-model="editForm.name" placeholder="请输入分类名称" />

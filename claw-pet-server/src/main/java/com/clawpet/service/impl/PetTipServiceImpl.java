@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.clawpet.entity.PetTip;
 import com.clawpet.mapper.PetTipMapper;
 import com.clawpet.service.PetTipService;
+import com.clawpet.util.PageLimits;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -24,7 +25,7 @@ public class PetTipServiceImpl implements PetTipService {
     @Override
     public Page<PetTip> listPublic(int page, int size) {
         return tipMapper.selectPage(
-                new Page<>(page, size),
+                new Page<>(PageLimits.page(page), PageLimits.size(size)),
                 new LambdaQueryWrapper<PetTip>()
                         .orderByDesc(PetTip::getSort)
                         .orderByDesc(PetTip::getPublishDate)

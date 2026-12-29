@@ -70,7 +70,7 @@
 <script setup>
 import { ref, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { getUnreadCount, listNotifications, markAsRead } from '@/api/notification'
+import { getUnreadCount, listNotifications, markAsRead, markAllAsRead } from '@/api/notification'
 import { useUserStore } from '@/stores/user'
 import { useWebSocket } from '@/composables/useWebSocket'
 
@@ -171,9 +171,11 @@ function goToNotification() {
  */
 async function handleItemClick(item) {
   if (!item.isRead) {
-    await markAsRead(item.id)
-    item.isRead = 1
-    unreadCount.value = Math.max(0, unreadCount.value - 1)
+    try {
+      await markAsRead(item.id)
+      item.isRead = 1
+      unreadCount.value = Math.max(0, unreadCount.value - 1)
+    } catch { /* 标记失败不阻塞跳转 */ }
   }
   if (item.type === 'COMMENT_REPLY') {
     // 评论回复 → 跳转到宠物详情页对应评论锚点
@@ -190,31 +192,30 @@ async function handleItemClick(item) {
   }
 }
 
-/** 标记当前面板内所有未读通知为已读 */
+/** 标记全部未读通知为已读（服务端一次完成，不限于当前展示的 5 条） */
 async function markAllRead() {
-  // 简单实现：标记当前显示的全部为已读
-  for (const item of popupList.value) {
-    if (!item.isRead) {
-      try { await markAsRead(item.id) } catch {}
-      item.isRead = 1
-    }
-  }
-  unreadCount.value = 0
+  try {
+    await markAllAsRead()
+    popupList.value.forEach(item => { item.isRead = 1 })
+    unreadCount.value = 0
+  } catch { /* 拦截器已提示错误 */ }
 }
 
+let offMessage = null
+
 onMounted(() => {
-  // 已登录状态建立 WebSocket
+  // 已登录状态建立 WebSocket（内部申请一次性 ticket，不把登录 token 放进 URL）
   if (userStore.isLoggedIn) {
-    const token = localStorage.getItem('token')
-    if (token) connect(token)
+    connect()
   }
   loadData()
-  onMessage(handleWsMessage)
+  offMessage = onMessage(handleWsMessage)
   // 兜底轮询（10 秒间隔）
   pollTimer = setInterval(loadData, 10000)
 })
 
 onUnmounted(() => {
+  offMessage?.()
   disconnect()
   if (pollTimer) clearInterval(pollTimer)
 })

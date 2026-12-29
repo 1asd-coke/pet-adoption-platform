@@ -32,6 +32,12 @@ function darken(hex, p) {
   return `#${[r, g, b].map(v => c(v).toString(16).padStart(2, '0')).join('')}`
 }
 
+function mix(hexA, hexB, ratio) {
+  const a = hexToRgb(hexA); const b = hexToRgb(hexB)
+  const c = (x, y) => Math.round(x + (y - x) * ratio)
+  return `#${[c(a.r, b.r), c(a.g, b.g), c(a.b, b.b)].map(v => v.toString(16).padStart(2, '0')).join('')}`
+}
+
 function elLightSteps(hex) {
   const { r, g, b } = hexToRgb(hex)
   const rv = {}
@@ -55,6 +61,9 @@ function t(name, r, g, b, primary, light, opts = {}) {
   const border = opts.border || (r + g + b < 400 ? '#444' : '#e0e0e0')
   const borderLight = opts.borderLight || (r + g + b < 400 ? '#333' : '#e5e5e5')
   const bgGradient = opts.bodyBg || `linear-gradient(135deg, ${light} 0%, ${bg} 50%, ${light} 100%)`
+  const bgCard = opts.bgCard || mix(bg, '#ffffff', 0.65)
+  const bgSecondary = opts.bgSecondary || light
+  const bgTertiary = opts.bgTertiary || mix(light, '#000000', 0.05)
 
   themes[name] = {
     ...(opts.displayName ? { name: opts.displayName } : {}),
@@ -67,9 +76,14 @@ function t(name, r, g, b, primary, light, opts = {}) {
       '--accent-gold': opts.accentGold || lighten(primary, 25),
       '--accent-gold-light': light,
       '--bg-page': bg,
+      '--bg-card': bgCard,
+      '--bg-secondary': bgSecondary,
+      '--bg-tertiary': bgTertiary,
       '--el-color-primary': primary,
       '--el-color-primary-dark-2': opts.dark2 || darken(primary, 10),
-      '--el-bg-color': bg,
+      '--el-bg-color': bgCard,
+      '--el-bg-color-page': bg,
+      '--el-bg-color-overlay': bgCard,
       ...eSteps,
       '--el-button-bg-color': primary,
       '--el-button-border-color': primary,
@@ -78,7 +92,18 @@ function t(name, r, g, b, primary, light, opts = {}) {
       '--text-primary': textPrimary,
       '--text-secondary': textSecondary,
       '--border-color': border,
-      '--border-light': borderLight
+      '--border-light': borderLight,
+      '--el-text-color-primary': textPrimary,
+      '--el-text-color-regular': textPrimary,
+      '--el-text-color-secondary': textSecondary,
+      '--el-text-color-placeholder': mix(textSecondary, '#ffffff', 0.4),
+      '--el-border-color': border,
+      '--el-border-color-light': borderLight,
+      '--el-border-color-lighter': mix(borderLight, '#ffffff', 0.5),
+      '--el-fill-color': bgSecondary,
+      '--el-fill-color-light': mix(bgCard, bgSecondary, 0.5),
+      '--el-fill-color-lighter': mix(bgCard, bgSecondary, 0.25),
+      '--el-color-info': textSecondary
     }
   }
 }

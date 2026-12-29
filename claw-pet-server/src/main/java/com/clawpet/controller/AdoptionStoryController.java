@@ -46,7 +46,17 @@ public class AdoptionStoryController {
         return Result.success("发布成功", null);
     }
 
-    /** 登录用户：编辑故事 */
+    /** 登录用户：按故事 ID 编辑故事（推荐，避免同一记录多篇时错改） */
+    @PutMapping("/story/{storyId}")
+    public Result<Void> updateByStoryId(Authentication auth,
+                                        @PathVariable Long storyId,
+                                        @RequestBody Map<String, String> body) {
+        Long userId = (Long) auth.getPrincipal();
+        storyService.updateStory(userId, storyId, body.get("story"));
+        return Result.success("更新成功", null);
+    }
+
+    /** 登录用户：按领养记录编辑故事（旧接口，保留兼容） */
     @PutMapping("/{recordId}")
     public Result<Void> update(Authentication auth,
                                @PathVariable Long recordId,

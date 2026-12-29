@@ -11,5 +11,6 @@ public interface AdoptService {
     void review(Long id, String status, String rejectReason, Long reviewUserId);
     void cancel(Long id, Long userId);
     void delete(Long id);
+    int expirePending(int timeoutDays);
     void deleteByUserId(Long userId);
 }

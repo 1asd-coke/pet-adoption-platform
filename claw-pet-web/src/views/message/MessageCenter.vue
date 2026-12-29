@@ -64,12 +64,15 @@
         :class="{ unread: !item.isRead }"
         @click="handleNotifClick(item)"
       >
-        <div class="msg-icon" :class="`icon-${item.type?.toLowerCase()}`">
+        <div class="msg-icon" :class="[`icon-${item.type?.toLowerCase()}`, { 'is-rejected': isRejected(item) }]">
           <svg v-if="item.type === 'COMMENT_REPLY'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20">
             <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
           </svg>
-          <svg v-else-if="item.type === 'ADOPT_RESULT'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20">
+          <svg v-else-if="item.type === 'ADOPT_RESULT' && !isRejected(item)" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20">
             <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>
+          </svg>
+          <svg v-else-if="item.type === 'ADOPT_RESULT'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20">
+            <circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/>
           </svg>
           <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20">
             <circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>
@@ -177,7 +180,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
-import { listNotifications, markAsRead, markAllAsRead, deleteNotification } from '@/api/notification'
+import { listNotifications, markAsRead, markAllAsRead, deleteNotification, getUnreadCount } from '@/api/notification'
 import { getMyComments, getRepliedComments, deleteComment } from '@/api/comment'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
@@ -198,10 +201,15 @@ const myComments = ref([])
 const loadingReplied = ref(false)
 const repliedComments = ref([])
 
-const notifCount = computed(() => notifications.value.length)
+const unreadTotal = ref(0)
+const notifCount = computed(() => notifTotal.value || notifications.value.length)
 const myCount = computed(() => myComments.value.length)
 const repliedCount = computed(() => repliedComments.value.length)
-const unreadCount = computed(() => notifications.value.filter(n => !n.isRead).length)
+const unreadCount = computed(() => unreadTotal.value)
+
+function isRejected(item) {
+  return item.type === 'ADOPT_RESULT' && /未通过|拒绝|未获|遗憾/.test(item.content || '')
+}
 
 function switchTab(tab) {
   activeTab.value = tab
@@ -226,9 +234,13 @@ async function loadNotifPage(page) {
   notifPage.value = page
   loadingNotif.value = true
   try {
-    const res = await listNotifications({ page, size: 20 })
+    const [res, countRes] = await Promise.all([
+      listNotifications({ page, size: 20 }),
+      getUnreadCount().catch(() => null)
+    ])
     notifications.value = res.data?.records || []
     notifTotal.value = res.data?.total || 0
+    if (countRes) unreadTotal.value = countRes.data ?? 0
   } finally {
     loadingNotif.value = false
   }
@@ -258,6 +270,7 @@ async function markAllRead() {
   try {
     await markAllAsRead()
     notifications.value.forEach(n => (n.isRead = 1))
+    unreadTotal.value = 0
     ElMessage.success('已全部标记已读')
   } catch {}
 }
@@ -267,6 +280,7 @@ async function handleNotifClick(item) {
     try {
       await markAsRead(item.id)
       item.isRead = 1
+      unreadTotal.value = Math.max(0, unreadTotal.value - 1)
     } catch {}
   }
   if (item.type === 'COMMENT_REPLY' && item.petId) {
@@ -280,8 +294,9 @@ async function removeNotif(item) {
   try {
     await ElMessageBox.confirm('确定删除这条通知？', '提示', { type: 'warning' })
     await deleteNotification(item.id)
+    if (!item.isRead) unreadTotal.value = Math.max(0, unreadTotal.value - 1)
     notifications.value = notifications.value.filter(n => n.id !== item.id)
-    notifTotal.value--
+    notifTotal.value = Math.max(0, notifTotal.value - 1)
     ElMessage.success('已删除')
   } catch {}
 }
@@ -317,10 +332,11 @@ onMounted(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: rgba(255, 255, 255, 0.5);
+  background: var(--bg-card);
+  background: color-mix(in srgb, var(--bg-card) 76%, transparent);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.6);
+  border: 1px solid var(--border-light);
   border-radius: 24px;
   padding: 24px 32px;
   margin-bottom: 16px;
@@ -367,11 +383,13 @@ onMounted(() => {
   align-items: center;
   gap: 8px;
   margin-bottom: 14px;
-  background: rgba(255, 255, 255, 0.5);
+  background: var(--bg-card);
+  background: color-mix(in srgb, var(--bg-card) 72%, transparent);
   backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.6);
+  border: 1px solid var(--border-light);
   border-radius: 14px;
   padding: 6px;
+  overflow-x: auto;
 }
 .tab-btn {
   display: inline-flex;
@@ -388,8 +406,10 @@ onMounted(() => {
   font-family: inherit;
   transition: all 0.2s;
   position: relative;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
-.tab-btn:hover { background: rgba(255, 255, 255, 0.5); color: var(--text-primary); }
+.tab-btn:hover { background: var(--bg-secondary); color: var(--text-primary); }
 .tab-btn.active {
   background: var(--brand-primary);
   color: #fff;
@@ -417,11 +437,11 @@ onMounted(() => {
   right: 6px;
   width: 8px;
   height: 8px;
-  background: #ff5e8a;
+  background: var(--color-danger);
   border-radius: 50%;
   box-shadow: 0 0 0 2px var(--bg-card);
 }
-.tab-actions { margin-left: auto; }
+.tab-actions { margin-left: auto; flex-shrink: 0; }
 .tab-action-btn {
   background: transparent;
   border: 1px solid var(--border-light);
@@ -450,9 +470,10 @@ onMounted(() => {
   display: flex;
   align-items: flex-start;
   gap: 14px;
-  background: rgba(255, 255, 255, 0.7);
+  background: var(--bg-card);
+  background: color-mix(in srgb, var(--bg-card) 80%, transparent);
   backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.6);
+  border: 1px solid var(--border-light);
   border-radius: 14px;
   padding: 14px 18px;
   cursor: pointer;
@@ -460,13 +481,13 @@ onMounted(() => {
   position: relative;
 }
 .msg-card:hover {
-  background: #fff;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.05);
+  background: var(--bg-card);
+  box-shadow: 0 6px 18px var(--shadow-primary);
   transform: translateY(-1px);
 }
 .msg-card.unread {
-  background: rgba(120, 90, 200, 0.05);
-  border-color: rgba(120, 90, 200, 0.15);
+  background: var(--surface-primary);
+  border-color: var(--border-light);
 }
 .msg-card.unread::before {
   content: '';
@@ -488,8 +509,9 @@ onMounted(() => {
 }
 .icon-comment_reply, .icon-comment { background: rgba(55, 138, 221, 0.12); color: #378add; }
 .icon-adopt_result { background: rgba(52, 199, 89, 0.12); color: #34c759; }
+.icon-adopt_result.is-rejected { background: rgba(255, 59, 48, 0.12); color: var(--color-danger); }
 .icon-new_application { background: rgba(255, 149, 0, 0.12); color: #ff9500; }
-.icon-reply { background: rgba(120, 90, 200, 0.12); color: var(--brand-primary); }
+.icon-reply { background: var(--surface-primary); color: var(--brand-primary); }
 .icon-default { background: var(--bg-tertiary); color: var(--text-secondary); }
 
 .msg-body { flex: 1; min-width: 0; }
@@ -589,5 +611,14 @@ onMounted(() => {
   background: var(--brand-primary-active);
   transform: translateY(-2px);
   box-shadow: 0 8px 20px var(--shadow-primary-40);
+}
+
+@media (max-width: 768px) {
+  .message-center-page { padding: 12px 12px 40px; }
+  .page-hero { padding: 18px 20px; gap: 12px; flex-wrap: wrap; }
+  .hero-text h1 { font-size: 22px; }
+  .tab-actions { margin-left: 0; }
+  .msg-card { padding: 12px 14px; gap: 10px; }
+  .msg-title { flex-wrap: wrap; }
 }
 </style>

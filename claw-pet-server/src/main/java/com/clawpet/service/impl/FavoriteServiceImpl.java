@@ -1,5 +1,7 @@
 package com.clawpet.service.impl;
 
+import com.clawpet.common.BusinessException;
+
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.clawpet.entity.PetFavorite;
 import com.clawpet.entity.PetImage;
@@ -70,7 +72,7 @@ public class FavoriteServiceImpl implements FavoriteService {
                         .eq(PetFavorite::getPetId, petId));
 
         if (count > 0) {
-            throw new RuntimeException("已收藏该宠物");
+            throw BusinessException.conflict("已收藏该宠物");
         }
 
         PetFavorite favorite = new PetFavorite();

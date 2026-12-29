@@ -18,8 +18,8 @@ public interface AuthService {
     /** 添加一个密保问题 */
     void addSecurityQuestion(Long userId, String question, String answer);
 
-    /** 已登录用户修改密码 */
-    void changePassword(String username, String oldPassword, String newPassword);
+    /** 已登录用户修改自己的密码（必须校验旧密码） */
+    void changePassword(Long userId, String oldPassword, String newPassword);
 
     /** 删除一个密保问题 */
     void deleteSecurityQuestion(Long userId, Long questionId);
@@ -35,4 +35,12 @@ public interface AuthService {
 
     /** 校验当前用户密码是否正确 */
     boolean verifyPassword(Long userId, String password);
+
+    // ======== 手机验证码登录/注册（Phase 3 信任闭环） ========
+
+    LoginResponse phoneLogin(String phone);
+
+    LoginResponse phoneRegister(String phone, String nickname);
+
+    void bindPhone(Long userId, String phone);
 }

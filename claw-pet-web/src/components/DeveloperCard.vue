@@ -196,4 +196,8 @@ const visibleItems = computed(() =>
   text-align: center;
   letter-spacing: 0.5px;
 }
+
+@media (max-width: 768px) {
+  .dev-card { display: none; }
+}
 </style>

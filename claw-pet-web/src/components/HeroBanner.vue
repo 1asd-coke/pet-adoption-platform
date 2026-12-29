@@ -47,10 +47,11 @@ onMounted(() => {
   border-radius: 24px;
   overflow: hidden;
   min-height: 380px;
-  background: rgba(255, 255, 255, 0.55);
+  background: var(--bg-card);
+  background: color-mix(in srgb, var(--bg-card) 72%, transparent);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.5);
+  border: 1px solid var(--border-light);
   box-shadow: 0 8px 32px var(--surface-primary);
   gap: 0;
 }
@@ -139,7 +140,7 @@ onMounted(() => {
 }
 .is-loaded .hero-cta { opacity: 1; transform: translateY(0) scale(1); }
 .hero-cta:hover {
-  background: #c86a8f !important;
+  background: var(--brand-primary-hover) !important;
   transform: translateY(-2px) !important;
   box-shadow: 0 8px 24px var(--shadow-primary-40) !important;
 }

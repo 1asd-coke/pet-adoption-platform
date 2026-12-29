@@ -1,6 +1,7 @@
 package com.clawpet.security;
 
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtBuilder;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import org.slf4j.Logger;
@@ -11,6 +12,7 @@ import org.springframework.stereotype.Component;
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
+import java.util.UUID;
 
 /**
  * JWT 工具类 - 令牌生成、解析和校验
@@ -73,8 +75,13 @@ public class JwtUtil {
         return secret;
     }
 
+    /** 登录访问令牌类型 */
+    public static final String TOKEN_TYPE_ACCESS = "access";
+    /** 密码重置令牌类型（不能用于登录鉴权） */
+    public static final String TOKEN_TYPE_RESET = "reset";
+
     /**
-     * 生成 JWT 令牌（使用默认过期时间）
+     * 生成 JWT 登录令牌（使用默认过期时间）
      *
      * @param userId   用户 ID
      * @param username 用户名
@@ -82,22 +89,63 @@ public class JwtUtil {
      * @return JWT 字符串
      */
     public String generateToken(Long userId, String username, String role) {
-        return generateToken(userId, username, role, expiration);
+        return buildToken(userId, username, role, expiration, TOKEN_TYPE_ACCESS, null);
     }
 
-    /** 生成自定义过期时间的 token（用于密码重置，5 分钟有效） */
-    public String generateToken(Long userId, String username, String role, long customExpiration) {
+    /**
+     * 生成密码重置专用令牌：带 typ=reset 与 jti，不能当登录令牌使用。
+     */
+    public String generateResetToken(Long userId, String username, long customExpiration) {
+        return buildToken(userId, username, null, customExpiration, TOKEN_TYPE_RESET,
+                UUID.randomUUID().toString());
+    }
+
+    private String buildToken(Long userId, String username, String role, long customExpiration,
+                              String tokenType, String tokenId) {
         Date now = new Date();
         Date expiryDate = new Date(now.getTime() + customExpiration);
 
-        return Jwts.builder()
+        JwtBuilder builder = Jwts.builder()
                 .subject(String.valueOf(userId))
                 .claim("username", username)
-                .claim("role", role)
+                .claim("typ", tokenType)
                 .issuedAt(now)
-                .expiration(expiryDate)
-                .signWith(key)
-                .compact();
+                .expiration(expiryDate);
+        if (role != null) {
+            builder.claim("role", role);
+        }
+        if (tokenId != null) {
+            builder.id(tokenId);
+        }
+        return builder.signWith(key).compact();
+    }
+
+    /** 获取令牌类型（access / reset） */
+    public String getTokenType(String token) {
+        return parseToken(token).get("typ", String.class);
+    }
+
+    /** 获取令牌唯一标识（jti） */
+    public String getTokenId(String token) {
+        return parseToken(token).getId();
+    }
+
+    /** 是否为有效的登录访问令牌 */
+    public boolean isAccessToken(String token) {
+        try {
+            return TOKEN_TYPE_ACCESS.equals(getTokenType(token));
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** 是否为有效的密码重置令牌 */
+    public boolean isResetToken(String token) {
+        try {
+            return TOKEN_TYPE_RESET.equals(getTokenType(token));
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     /**

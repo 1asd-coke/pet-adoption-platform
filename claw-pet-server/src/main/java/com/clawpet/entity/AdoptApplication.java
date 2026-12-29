@@ -84,4 +84,12 @@ public class AdoptApplication {
     /** 申请人头像 */
     @TableField(exist = false)
     private String userAvatar;
+
+    /** 是否已签署领养协议 */
+    @TableField(exist = false)
+    private Boolean agreementSigned;
+
+    /** 协议 PDF 地址 */
+    @TableField(exist = false)
+    private String agreementPdfUrl;
 }

@@ -17,6 +17,8 @@ request.interceptors.request.use(config => {
 // 响应拦截器：统一处理业务错误码和网络错误
 request.interceptors.response.use(
   response => {
+    // 文件下载（CSV 导出）直接返回原始响应，不做业务码解析
+    if (response?.config?.responseType === 'blob') return response
     const res = response.data
     // 业务状态码非 200 视为失败
     if (res.code !== 200) {
@@ -27,8 +29,8 @@ request.interceptors.response.use(
   },
   error => {
     const status = error.response?.status
-    // 401 未授权 / 403 凭证无效 → 清除本地凭证并跳转登录页
-    if (status === 401 || status === 403) {
+    // 只有 401 未授权才清除本地凭证并跳转登录页；403 是已登录但无权限，不应把用户踢下线
+    if (status === 401) {
       localStorage.removeItem('token')
       localStorage.removeItem('user')
       if (location.hash !== '#/login') {

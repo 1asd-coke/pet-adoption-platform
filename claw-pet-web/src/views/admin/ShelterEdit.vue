@@ -66,7 +66,7 @@
             >
               <el-button size="small" :loading="uploading">上传背景图</el-button>
               <template #tip>
-                <p style="font-size: 12px; color: #86868b; margin: 4px 0 0;">建议分辨率 1920×1080，超过此尺寸也能上传但加载稍慢，最大 30MB</p>
+                <p style="font-size: 12px; color: #86868b; margin: 4px 0 0;">建议分辨率 1920×1080，超过此尺寸也能上传但加载稍慢，最大 10MB</p>
               </template>
             </el-upload>
             <div style="margin-top: 8px;">
@@ -140,8 +140,10 @@ function useUrl() {
 async function beforeUpload(file) {
   const isImage = file.type.startsWith('image/')
   if (!isImage) { ElMessage.error('只能上传图片格式'); return false }
-  uploading.value = true
   const compressed = await compressImage(file)
+  const result = compressed !== file ? compressed : file
+  if (result.size > 10 * 1024 * 1024) { ElMessage.error('图片大小不能超过 10MB'); return false }
+  uploading.value = true
   return compressed !== file ? compressed : true
 }
 

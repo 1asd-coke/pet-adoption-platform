@@ -50,6 +50,24 @@ class JwtUtilTest {
         assertThat(jwtUtil.validateToken(null)).isFalse();
     }
 
+    // ========== 令牌类型隔离（重置 token 不能当登录 token 用） ==========
+
+    @Test
+    void 登录Token_不应被当作重置Token() {
+        String token = jwtUtil.generateToken(1L, "testuser", "user");
+        assertThat(jwtUtil.isAccessToken(token)).isTrue();
+        assertThat(jwtUtil.isResetToken(token)).isFalse();
+    }
+
+    @Test
+    void 重置Token_不应被当作登录Token() {
+        String token = jwtUtil.generateResetToken(1L, "testuser", 300_000L);
+        assertThat(jwtUtil.isResetToken(token)).isTrue();
+        assertThat(jwtUtil.isAccessToken(token)).isFalse();
+        assertThat(jwtUtil.getTokenId(token)).isNotBlank();
+        assertThat(jwtUtil.getRoleFromToken(token)).isNull();
+    }
+
     // ========== 密钥来源（安全加固后的行为） ==========
 
     @Test

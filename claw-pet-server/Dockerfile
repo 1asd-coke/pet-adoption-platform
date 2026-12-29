@@ -50,9 +50,9 @@ RUN mkdir -p /app/upload/pet /app/upload/avatar
 COPY claw-pet-server/docker-entrypoint.sh /app/docker-entrypoint.sh
 RUN chmod +x /app/docker-entrypoint.sh
 
-# 上传接口单文件上限 30MB，健康检查用轻量的 wget 探公开接口
+# 健康检查探 Actuator health（含 DB/Redis 依赖状态）
 HEALTHCHECK --interval=10s --timeout=5s --start-period=90s --retries=12 \
-  CMD wget -q --spider http://127.0.0.1:8081/api/category/list || exit 1
+  CMD wget -q --spider http://127.0.0.1:8081/actuator/health || exit 1
 
 EXPOSE 8081
 

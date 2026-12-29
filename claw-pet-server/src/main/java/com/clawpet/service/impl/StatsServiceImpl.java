@@ -11,7 +11,6 @@ import com.clawpet.mapper.PetCategoryMapper;
 import com.clawpet.mapper.PetInfoMapper;
 import com.clawpet.mapper.UserMapper;
 import com.clawpet.service.StatsService;
-import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
@@ -115,6 +114,10 @@ public class StatsServiceImpl implements StatsService {
                 new LambdaQueryWrapper<AdoptApplication>().eq(AdoptApplication::getStatus, "approved")));
         statusDist.put("rejected", adoptApplicationMapper.selectCount(
                 new LambdaQueryWrapper<AdoptApplication>().eq(AdoptApplication::getStatus, "rejected")));
+        statusDist.put("cancelled", adoptApplicationMapper.selectCount(
+                new LambdaQueryWrapper<AdoptApplication>().eq(AdoptApplication::getStatus, "cancelled")));
+        statusDist.put("expired", adoptApplicationMapper.selectCount(
+                new LambdaQueryWrapper<AdoptApplication>().eq(AdoptApplication::getStatus, "expired")));
         dashboard.put("statusDistribution", statusDist);
 
         // 最近领养申请（按时间倒序取前10条）

@@ -1,11 +1,22 @@
 server:
   # 容器部署时可用 SERVER_PORT 覆盖（docker-compose 里就是靠这个对齐端口）
   port: ${SERVER_PORT:8081}
+  # 位于 Nginx 反向代理后时，按 X-Forwarded-* 还原客户端协议/地址
+  forward-headers-strategy: ${FORWARD_HEADERS_STRATEGY:framework}
 
 spring:
+  application:
+    name: claw-pet
+  flyway:
+    # 空库自动执行 V1/V2 建表+初始数据；已有库（无 flyway 历史）按 V2 基线跳过历史迁移
+    enabled: ${FLYWAY_ENABLED:true}
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+    baseline-version: 2
+    validate-on-migrate: true
   datasource:
     # 库地址 / 账号 / 密码都可用环境变量覆盖，方便换机器、换端口部署
-    url: ${DB_URL:jdbc:mysql://localhost:3306/claw_pet?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true}
+    url: ${DB_URL:jdbc:mysql://localhost:3306/claw_pet?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai&useSSL=${DB_USE_SSL:false}&allowPublicKeyRetrieval=true}
     username: ${DB_USERNAME:root}
     password: ${DB_PASSWORD:}
     driver-class-name: com.mysql.cj.jdbc.Driver
@@ -14,8 +25,8 @@ spring:
     time-zone: Asia/Shanghai
   servlet:
     multipart:
-      max-file-size: 30MB
-      max-request-size: 30MB
+      max-file-size: 12MB
+      max-request-size: 12MB
   data:
     redis:
       # 容器部署时 Redis 是另一个服务（如 docker-compose 里的 redis），
@@ -42,7 +53,8 @@ mybatis-plus:
     banner: false
   configuration:
     map-underscore-to-camel-case: true
-    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+    # 生产不把 SQL 参数打到 stdout；需要排查时按 logger 级别单独打开
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
 
 jwt:
   # 密钥只从环境变量 JWT_SECRET 来（≥32 字节）。
@@ -51,6 +63,19 @@ jwt:
   # 代价：随机密钥重启即失效（需重新登录），本地开发无所谓。
   secret: ${JWT_SECRET:}
   expiration: 86400000
+
+adopt:
+  # 待审核申请超时天数与扫描 cron（默认每 30 分钟）
+  timeout-days: ${ADOPT_TIMEOUT_DAYS:7}
+  timeout-cron: ${ADOPT_TIMEOUT_CRON:0 0/30 * * * ?}
+
+app:
+  cors:
+    # 生产环境用 CORS_ALLOWED_ORIGINS 配成正式域名，多个用逗号分隔
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3001,http://127.0.0.1:3001}
+  jwt:
+    # prod profile 会自动要求配置 JWT_SECRET；也可显式打开
+    require-secret: false
 
 upload:
   # 相对路径的基准是「后端模块根目录」（IDE 运行取 claw-pet-server/，jar 运行取 jar 所在目录），
@@ -61,3 +86,31 @@ cleanup:
   cron: "0 0 0 * * ?"
   orphan-grace-period-days: 1
   enabled: true
+
+# Actuator：健康检查/指标（生产由 Nginx 只暴露 /actuator/health，Prometheus 在内网抓取）
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: when_authorized
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+
+info:
+  app:
+    name: Claw Pet
+    version: 1.0.0
+    description: 宠物领养系统
+
+# OpenAPI / Swagger UI（prod profile 下关闭，见 application-prod.yml）
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html

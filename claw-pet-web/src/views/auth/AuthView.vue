@@ -15,42 +15,90 @@
               <!-- Login Form -->
               <div v-if="!isRegister" class="form-pane active" key="login">
                 <el-form ref="loginFormRef" :model="loginForm" :rules="loginRules" label-width="0" class="auth-form" @submit.prevent>
-                  <el-form-item prop="username">
-                    <el-input v-model="loginForm.username" placeholder="用户名" size="large" />
-                  </el-form-item>
-                  <el-form-item prop="password">
-                    <el-input v-model="loginForm.password" type="password" placeholder="密码" size="large" show-password @keyup.enter="handleLogin" />
-                  </el-form-item>
+                  <template v-if="loginMode === 'password'">
+                    <el-form-item prop="username">
+                      <el-input v-model="loginForm.username" placeholder="用户名" size="large" />
+                    </el-form-item>
+                    <el-form-item prop="password">
+                      <el-input v-model="loginForm.password" type="password" placeholder="密码" size="large" show-password @keyup.enter="handleLogin" />
+                    </el-form-item>
+                  </template>
+                  <template v-else>
+                    <el-form-item>
+                      <el-input v-model="phoneForm.phone" placeholder="手机号" size="large" maxlength="11" />
+                    </el-form-item>
+                    <el-form-item>
+                      <div class="code-row">
+                        <el-input v-model="phoneForm.code" placeholder="短信验证码" size="large" maxlength="6" @keyup.enter="handlePhoneLogin" />
+                        <el-button size="large" :disabled="smsCountdown > 0" :loading="smsSending" @click="sendCode('login')">
+                          {{ smsCountdown > 0 ? `${smsCountdown}s` : '获取验证码' }}
+                        </el-button>
+                      </div>
+                    </el-form-item>
+                  </template>
                   <div class="forgot-row">
-                    <span class="forgot-link" @click="$router.push('/forgot-password')">忘记密码？</span>
+                    <span class="forgot-link" @click="loginMode = loginMode === 'password' ? 'phone' : 'password'">
+                      {{ loginMode === 'password' ? '手机验证码登录' : '使用密码登录' }}
+                    </span>
+                    <span v-if="loginMode === 'password'" class="forgot-link" @click="$router.push('/forgot-password')">忘记密码？</span>
                   </div>
                   <el-form-item>
-                    <el-button class="submit-btn" :loading="loginLoading" @click="handleLogin">登 录</el-button>
+                    <el-button class="submit-btn" :loading="loginLoading" @click="handleLogin">
+                      {{ loginMode === 'phone' ? '验证码登录' : '登 录' }}
+                    </el-button>
                   </el-form-item>
                 </el-form>
               </div>
               <!-- Register Form -->
               <div v-else class="form-pane active" key="register">
                 <el-form ref="registerFormRef" :model="registerForm" :rules="registerRules" label-width="0" class="auth-form" @submit.prevent>
-                  <el-form-item prop="username">
-                    <el-input v-model="registerForm.username" placeholder="用户名" size="large" />
-                  </el-form-item>
-                  <el-form-item prop="password">
-                    <el-input v-model="registerForm.password" type="password" placeholder="密码" size="large" show-password />
-                  </el-form-item>
-                  <el-form-item prop="confirmPassword">
-                    <el-input v-model="registerForm.confirmPassword" type="password" placeholder="确认密码" size="large" show-password />
-                  </el-form-item>
-                  <el-form-item v-if="showSecurity">
-                    <el-select v-model="registerForm.securityQuestion" placeholder="选择密保问题（可选）" size="large" style="width:100%">
-                      <el-option v-for="q in securityQuestions" :key="q" :label="q" :value="q" />
-                    </el-select>
-                  </el-form-item>
-                  <el-form-item v-if="showSecurity && registerForm.securityQuestion">
-                    <el-input v-model="registerForm.securityAnswer" placeholder="密保答案" size="large" show-password />
-                  </el-form-item>
-                  <div class="security-toggle" @click="showSecurity = !showSecurity">
-                    {{ showSecurity ? '收起密保' : '设置密保问题（忘记密码时使用）' }}
+                  <template v-if="registerMode === 'password'">
+                    <el-form-item prop="username">
+                      <el-input v-model="registerForm.username" placeholder="用户名" size="large" />
+                    </el-form-item>
+                    <el-form-item prop="password">
+                      <el-input v-model="registerForm.password" type="password" placeholder="密码（8-64 位，含字母和数字）" size="large" show-password />
+                    </el-form-item>
+                    <el-form-item prop="confirmPassword">
+                      <el-input v-model="registerForm.confirmPassword" type="password" placeholder="确认密码" size="large" show-password />
+                    </el-form-item>
+                    <el-form-item v-if="showSecurity">
+                      <el-select v-model="registerForm.securityQuestion" placeholder="选择密保问题（可选）" size="large" style="width:100%">
+                        <el-option v-for="q in securityQuestions" :key="q" :label="q" :value="q" />
+                      </el-select>
+                    </el-form-item>
+                    <el-form-item v-if="showSecurity && registerForm.securityQuestion">
+                      <el-input v-model="registerForm.securityAnswer" placeholder="密保答案" size="large" show-password />
+                    </el-form-item>
+                    <div class="security-toggle" @click="showSecurity = !showSecurity">
+                      {{ showSecurity ? '收起密保' : '设置密保问题（忘记密码时使用）' }}
+                    </div>
+                  </template>
+                  <template v-else>
+                    <el-form-item>
+                      <el-input v-model="registerPhone.phone" placeholder="手机号" size="large" maxlength="11" />
+                    </el-form-item>
+                    <el-form-item>
+                      <div class="code-row">
+                        <el-input v-model="registerPhone.code" placeholder="短信验证码" size="large" maxlength="6" />
+                        <el-button size="large" :disabled="smsCountdown > 0" :loading="smsSending" @click="sendCode('register')">
+                          {{ smsCountdown > 0 ? `${smsCountdown}s` : '获取验证码' }}
+                        </el-button>
+                      </div>
+                    </el-form-item>
+                    <el-form-item>
+                      <el-input v-model="registerPhone.nickname" placeholder="昵称（可选）" size="large" maxlength="50" />
+                    </el-form-item>
+                    <div class="security-toggle" @click="registerMode = 'password'">使用用户名密码注册</div>
+                  </template>
+                  <div v-if="registerMode === 'password'" class="security-toggle" @click="registerMode = 'phone'">使用手机号验证码注册</div>
+                  <div class="terms-row">
+                    <el-checkbox v-model="agreeTerms">
+                      我已阅读并同意
+                      <router-link to="/terms" class="terms-link" @click.stop>《用户协议》</router-link>
+                      和
+                      <router-link to="/privacy" class="terms-link" @click.stop>《隐私政策》</router-link>
+                    </el-checkbox>
                   </div>
                   <el-form-item>
                     <el-button class="submit-btn" :loading="registerLoading" @click="handleRegister">注 册</el-button>
@@ -59,6 +107,7 @@
               </div>
             </transition>
           </div>
+          <button class="switch-btn mobile-switch" @click="toggleMode">{{ isRegister ? '去登录 →' : '← 去注册' }}</button>
         </div>
       </div>
 
@@ -74,7 +123,7 @@
                 <span class="cn">宠物领养系统</span>
               </div>
               <h2 class="content-title">
-                欢迎回到<span class="brand">宠物之家</span>
+                {{ isRegister ? '欢迎加入' : '欢迎回到' }}<span class="brand">宠物之家</span>
               </h2>
               <p class="content-desc">{{ isRegister ? '加入我们，给毛孩子一个温暖的家' : '每一次陪伴，都是温暖的遇见' }}</p>
             </div>
@@ -120,7 +169,7 @@
     </div>
   </div>
 
-  <el-dialog v-model="captchaVisible" :show-close="false" width="400px" :modal-append-to-body="true" class="captcha-dialog">
+  <el-dialog v-model="captchaVisible" :show-close="false" width="min(400px, calc(100vw - 24px))" :modal-append-to-body="true" class="captcha-dialog">
     <div class="captcha-dialog-body">
       <p class="captcha-hint">{{ captchaMode === 'login' ? '请完成验证后登录' : '请完成验证后注册' }}</p>
       <div class="captcha-image-row">
@@ -140,7 +189,7 @@
 import { ref, reactive, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { register, getCaptcha } from '@/api/auth'
+import { register, getCaptcha, sendSmsCode } from '@/api/auth'
 import { listPets } from '@/api/pet'
 import { getHomeStats } from '@/api/stats'
 import ThemeSwitcher from '@/components/ThemeSwitcher.vue'
@@ -160,6 +209,65 @@ const userStore = useUserStore()
 
 function toggleMode() {
   isRegister.value = !isRegister.value
+}
+
+const loginMode = ref('password')
+const registerMode = ref('password')
+const agreeTerms = ref(false)
+const phoneForm = reactive({ phone: '', code: '' })
+const registerPhone = reactive({ phone: '', code: '', nickname: '' })
+const smsCountdown = ref(0)
+const smsSending = ref(false)
+let smsTimer = null
+
+async function sendCode(scene) {
+  const phone = scene === 'login' ? phoneForm.phone : registerPhone.phone
+  if (!/^1[3-9]\d{9}$/.test(phone)) { ElMessage.warning('请输入正确的手机号'); return }
+  smsSending.value = true
+  try {
+    const res = await sendSmsCode(phone, scene)
+    const devCode = res.data?.devCode
+    if (devCode) {
+      if (scene === 'login') phoneForm.code = devCode
+      else registerPhone.code = devCode
+      ElMessage.success(`验证码已发送（开发模式验证码：${devCode}）`)
+    } else {
+      ElMessage.success('验证码已发送，请注意查收短信')
+    }
+    smsCountdown.value = 60
+    clearInterval(smsTimer)
+    smsTimer = setInterval(() => {
+      smsCountdown.value--
+      if (smsCountdown.value <= 0) clearInterval(smsTimer)
+    }, 1000)
+  } finally {
+    smsSending.value = false
+  }
+}
+
+async function handlePhoneLogin() {
+  if (!/^1[3-9]\d{9}$/.test(phoneForm.phone)) { ElMessage.warning('请输入正确的手机号'); return }
+  if (!phoneForm.code) { ElMessage.warning('请输入验证码'); return }
+  loginLoading.value = true
+  try {
+    await userStore.phoneLogin({ phone: phoneForm.phone, code: phoneForm.code })
+    router.push('/home')
+  } finally {
+    loginLoading.value = false
+  }
+}
+
+async function handlePhoneRegister() {
+  if (!/^1[3-9]\d{9}$/.test(registerPhone.phone)) { ElMessage.warning('请输入正确的手机号'); return }
+  if (!registerPhone.code) { ElMessage.warning('请输入验证码'); return }
+  registerLoading.value = true
+  try {
+    await userStore.phoneRegister({ phone: registerPhone.phone, code: registerPhone.code, nickname: registerPhone.nickname || undefined })
+    ElMessage.success('注册成功，已自动登录')
+    router.push('/home')
+  } finally {
+    registerLoading.value = false
+  }
 }
 
 const captchaVisible = ref(false)
@@ -234,7 +342,11 @@ const registerLoading = ref(false)
 const registerForm = reactive({ username: '', password: '', confirmPassword: '', securityQuestion: '', securityAnswer: '' })
 const registerRules = {
   username: [{ required: true, message: '请输入用户名', trigger: 'blur' }],
-  password: [{ required: true, message: '请输入密码', trigger: 'blur' }],
+  password: [
+    { required: true, message: '请输入密码', trigger: 'blur' },
+    { min: 8, max: 64, message: '密码需为 8-64 位', trigger: 'blur' },
+    { pattern: /^(?=.*[A-Za-z])(?=.*\d).+$/, message: '密码需同时包含字母和数字', trigger: 'blur' }
+  ],
   confirmPassword: [{ required: true, message: '请再次输入密码', trigger: 'blur' }]
 }
 const showSecurity = ref(false)
@@ -273,12 +385,24 @@ const securityQuestions = [
 ]
 
 async function handleLogin() {
+  if (loginMode.value === 'phone') {
+    await handlePhoneLogin()
+    return
+  }
   const valid = await loginFormRef.value?.validate().catch(() => false)
   if (!valid) return
   openCaptcha('login')
 }
 
 async function handleRegister() {
+  if (!agreeTerms.value) {
+    ElMessage.warning('请先阅读并同意《用户协议》和《隐私政策》')
+    return
+  }
+  if (registerMode.value === 'phone') {
+    await handlePhoneRegister()
+    return
+  }
   const valid = await registerFormRef.value?.validate().catch(() => false)
   if (!valid) return
   if (registerForm.password !== registerForm.confirmPassword) {
@@ -331,6 +455,13 @@ async function handleRegister() {
    不再是一张居中小卡片，而是满屏左右分栏 —— 卡片外面那圈空白才是页面「空」的根源。
    面板宽度比例仍是 45% / 55%，所以 translateX(122.22%) 一行都不用改，滑动动画原样保留。
    背景透明，让背后的光晕能透上来（面板各自带半透明底色）。 */
+.code-row { display: flex; gap: 8px; width: 100%; }
+.code-row .el-input { flex: 1; }
+.code-row .el-button { flex-shrink: 0; }
+.terms-row { margin: 4px 0 12px; font-size: 12px; }
+.terms-row .el-checkbox { height: auto; white-space: normal; align-items: flex-start; }
+.terms-link { color: var(--brand-primary); text-decoration: none; }
+
 .auth-card {
   position: relative;
   width: 100%;
@@ -466,16 +597,16 @@ async function handleRegister() {
 .auth-form :deep(.el-input__inner) {
   flex: 1;
   width: 100%;
-  color: #2a1f3d !important;
+  color: var(--text-primary) !important;
   font-size: 15px;
   caret-color: var(--brand-primary);
 }
 .auth-form :deep(.el-input__inner::placeholder) {
-  color: #8b7aad !important;
+  color: var(--text-tertiary) !important;
 }
 .auth-form :deep(.el-input__wrapper input:-webkit-autofill) {
-  -webkit-text-fill-color: #2a1f3d !important;
-  -webkit-box-shadow: 0 0 0 1000px rgba(255, 255, 255, 0.7) inset !important;
+  -webkit-text-fill-color: var(--text-primary) !important;
+  -webkit-box-shadow: 0 0 0 1000px var(--bg-card) inset !important;
 }
 
 /* el-select 风格：与 input 一致 */
@@ -498,7 +629,7 @@ async function handleRegister() {
   box-shadow: none !important;
 }
 .auth-form :deep(.el-select__placeholder) {
-  color: #8b7aad !important;
+  color: var(--text-tertiary) !important;
 }
 
 .submit-btn {
@@ -731,8 +862,9 @@ async function handleRegister() {
   background: var(--brand-primary);
   color: #fff;
   transform: translateY(-1px);
-  box-shadow: 0 4px 14px rgba(176, 136, 201, 0.4);
+  box-shadow: 0 4px 14px var(--shadow-primary-40);
 }
+.mobile-switch { display: none; margin: 24px auto 0; }
 
 .security-toggle {
   text-align: center;
@@ -783,4 +915,35 @@ async function handleRegister() {
 }
 .captcha-input { margin-bottom: 16px; }
 .captcha-buttons { display: flex; gap: 12px; justify-content: center; }
+
+@media (max-width: 768px) {
+  .auth-page {
+    height: auto;
+    min-height: 100vh;
+    align-items: flex-start;
+    overflow-x: hidden;
+    overflow-y: auto;
+    padding: 56px 0 24px;
+  }
+  .auth-card {
+    width: 100%;
+    height: auto;
+    min-height: calc(100vh - 80px);
+    overflow: visible;
+  }
+  .content-panel { display: none; }
+  .sliding-panel {
+    position: relative;
+    width: 100%;
+    height: auto;
+    min-height: calc(100vh - 80px);
+    transform: none !important;
+    background: var(--bg-card);
+  }
+  .sliding-panel::after { display: none; }
+  .panel-content { padding: 24px 20px 32px; }
+  .panel-title { font-size: 28px; margin-bottom: 20px; }
+  .mobile-switch { display: inline-flex; align-items: center; justify-content: center; }
+  .theme-toggle { top: 12px; right: 12px; }
+}
 </style>

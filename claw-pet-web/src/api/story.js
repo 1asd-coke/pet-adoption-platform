@@ -14,9 +14,9 @@ export function publishStory(recordId, story) {
   return request.post(`/api/adoption-story/${recordId}`, { story })
 }
 
-/** 领养人：编辑故事 */
-export function updateStory(recordId, story) {
-  return request.put(`/api/adoption-story/${recordId}`, { story })
+/** 领养人：按故事 ID 编辑故事（避免同一记录多篇时改错目标） */
+export function updateStory(storyId, story) {
+  return request.put(`/api/adoption-story/story/${storyId}`, { story })
 }
 
 /** 管理员：全量列表 */

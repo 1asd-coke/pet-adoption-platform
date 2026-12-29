@@ -28,7 +28,7 @@
       <div v-for="comment in comments" :key="comment.id" class="comment-item" :id="'comment-' + comment.id">
         <div class="comment-bubble">
           <div class="avatar">
-            <img v-if="comment.userAvatar" :src="comment.userAvatar" class="avatar-img" />
+            <img v-if="comment.userAvatar" :src="comment.userAvatar" class="avatar-img" @error="onAvatarError" />
             <span v-else :style="{ background: getAvatarColor(comment.userName || comment.username) }">{{ (comment.userName || comment.username || 'U').charAt(0).toUpperCase() }}</span>
           </div>
           <div class="comment-body">
@@ -51,7 +51,7 @@
           <div v-for="reply in comment.replies" :key="reply.id" class="comment-item reply-item" :id="'comment-' + reply.id">
             <div class="comment-bubble">
               <div class="avatar avatar-sm">
-                <img v-if="reply.userAvatar" :src="reply.userAvatar" class="avatar-img" />
+                <img v-if="reply.userAvatar" :src="reply.userAvatar" class="avatar-img" @error="onAvatarError" />
                 <span v-else :style="{ background: getAvatarColor(reply.userName || reply.username) }">{{ (reply.userName || reply.username || 'U').charAt(0).toUpperCase() }}</span>
               </div>
               <div class="comment-body">
@@ -118,12 +118,19 @@ function handleSubmit() {
     content: newComment.value.trim(),
     parentId: replyToId.value || 0,
     replyToUserId: replyToUserId.value || null
+  }, () => {
+    newComment.value = ''
+    cancelReply()
   })
-  newComment.value = ''
-  cancelReply()
 }
 
-const avatarColors = ['var(--brand-primary)', '#34c759', '#ff9500', 'var(--brand-primary-light)', '#378add', '#993c1d']
+const FALLBACK_AVATAR = 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" rx="20" fill="#d9d9d9"/><circle cx="20" cy="15" r="7" fill="#fff"/><path d="M8 35c1-7 6-11 12-11s11 4 12 11" fill="#fff"/></svg>')
+function onAvatarError(e) {
+  e.target.onerror = null
+  e.target.src = FALLBACK_AVATAR
+}
+
+const avatarColors = ['#2a2a2a', '#2f6b4f', '#8a5a2b', '#315f85', '#5c5148']
 function getAvatarColor(name) {
   let hash = 0
   for (let i = 0; i < (name || '').length; i++) {
@@ -140,9 +147,10 @@ function formatTime(t) {
 
 <style scoped>
 .comments-section {
-  background: rgba(255, 255, 255, 0.5);
+  background: var(--bg-card);
+  background: color-mix(in srgb, var(--bg-card) 72%, transparent);
   backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.6);
+  border: 1px solid var(--border-light);
   border-radius: 24px;
   padding: 32px;
   box-shadow: 0 8px 32px var(--surface-primary);
@@ -161,7 +169,7 @@ function formatTime(t) {
 .comment-count {
   font-size: 13px;
   color: var(--text-secondary);
-  background: #f0eaf6;
+  background: var(--bg-secondary);
   padding: 3px 10px;
   border-radius: 8px;
 }
@@ -172,7 +180,7 @@ function formatTime(t) {
   color: var(--text-secondary);
   margin-bottom: 8px;
   padding: 6px 10px;
-  background: #f0eaf6;
+  background: var(--bg-secondary);
   border-radius: 8px;
   display: flex; align-items: center; gap: 8px;
 }
@@ -183,7 +191,7 @@ function formatTime(t) {
 }
 .comment-textarea {
   width: 100%;
-  background: #fff;
+  background: var(--bg-card);
   border: 1px solid var(--border-light);
   border-radius: 12px;
   padding: 12px 14px;
@@ -206,7 +214,7 @@ function formatTime(t) {
   cursor: pointer;
   transition: all 0.2s;
 }
-.submit-btn:hover { background: #6b4eb5; }
+.submit-btn:hover { background: var(--brand-primary-active); }
 .comment-login-tip { text-align: center; padding: 18px; color: var(--text-secondary); }
 .comment-login-tip a { color: var(--brand-primary); font-weight: 500; }
 
@@ -237,10 +245,10 @@ function formatTime(t) {
   font-size: 14px; font-weight: 600; color: var(--text-primary);
 }
 .comment-time {
-  font-size: 12px; color: #aeaeb2;
+  font-size: 12px; color: var(--text-tertiary);
 }
 .comment-text {
-  font-size: 14px; color: #4a4a5a;
+  font-size: 14px; color: var(--text-secondary);
   line-height: 1.7;
 }
 .comment-ops {
@@ -254,7 +262,7 @@ function formatTime(t) {
   transition: color 0.2s;
 }
 .op-link:hover { color: var(--brand-primary); }
-.op-link.op-danger:hover { color: #ff5e8a; }
+.op-link.op-danger:hover { color: var(--color-danger); }
 
 .comment-replies {
   margin-left: 52px;
@@ -269,7 +277,12 @@ function formatTime(t) {
   font-weight: 500;
 }
 
-.empty-tip { text-align: center; padding: 40px; color: #aeaeb2; font-size: 14px; }
+.empty-tip { text-align: center; padding: 40px; color: var(--text-tertiary); font-size: 14px; }
 
 @keyframes slideInUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+@media (max-width: 768px) {
+  .comments-section { padding: 18px; border-radius: 18px; }
+  .comment-replies { margin-left: 16px; }
+}
 </style>

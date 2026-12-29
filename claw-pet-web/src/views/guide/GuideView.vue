@@ -11,7 +11,7 @@
       <article v-for="item in guides" :key="item.id" class="guide-card">
         <h2 class="guide-title">{{ item.title }}</h2>
         <div class="guide-content">
-          <div v-for="(line, idx) in splitLines(item.content)" :key="idx" class="guide-line" v-html="line"></div>
+          <div v-for="(line, idx) in splitLines(item.content)" :key="idx" class="guide-line">{{ line }}</div>
         </div>
       </article>
     </div>

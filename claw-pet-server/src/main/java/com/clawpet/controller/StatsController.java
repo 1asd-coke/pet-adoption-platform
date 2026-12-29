@@ -3,7 +3,7 @@ package com.clawpet.controller;
 import com.clawpet.common.Result;
 import com.clawpet.dto.StatsDTO;
 import com.clawpet.service.StatsService;
-import org.springframework.security.core.Authentication;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -31,7 +31,8 @@ public class StatsController {
 
     /** 获取管理员面板详细统计数据（分类分布、趋势、审核状态） */
     @GetMapping("/dashboard")
-    public Result<Map<String, Object>> dashboard(Authentication authentication) {
+    @PreAuthorize("hasRole('ADMIN')")
+    public Result<Map<String, Object>> dashboard() {
         return Result.success(statsService.getDashboardStats());
     }
 }

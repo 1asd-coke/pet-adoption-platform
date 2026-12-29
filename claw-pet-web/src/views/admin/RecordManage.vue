@@ -20,7 +20,7 @@
         <el-table-column label="操作" width="200" fixed="right">
           <template #default="{ row }">
             <el-button type="primary" size="small" @click="openFollowupDialog(row)">回访</el-button>
-            <el-button type="success" size="small" @click="viewFollowups(row)">查看回访</el-button>
+            <el-button type="primary" plain size="small" @click="viewFollowups(row)">查看回访</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -40,7 +40,7 @@
     </el-card>
 
     <!-- Add Followup Dialog -->
-    <el-dialog v-model="followupVisible" title="添加回访记录" width="500px">
+    <el-dialog v-model="followupVisible" title="添加回访记录" width="min(500px, calc(100vw - 24px))">
       <el-form :model="followupForm" label-width="80px">
         <el-form-item label="宠物">
           <el-input :model-value="followupForm.petName" disabled />
@@ -63,7 +63,7 @@
           >
             <el-icon><Plus /></el-icon>
             <template #tip>
-              <div style="font-size: 12px; color: #86868b; margin-top: 4px;">JPG/PNG/GIF，单张不超过 30MB</div>
+              <div style="font-size: 12px; color: #86868b; margin-top: 4px;">JPG/PNG/GIF，单张不超过 10MB</div>
             </template>
           </el-upload>
         </el-form-item>
@@ -75,11 +75,11 @@
     </el-dialog>
 
     <!-- View Followups Dialog -->
-    <el-dialog v-model="viewVisible" title="回访记录" width="600px">
+    <el-dialog v-model="viewVisible" title="回访记录" width="min(600px, calc(100vw - 24px))">
       <div v-loading="viewLoading">
         <div v-for="item in followups" :key="item.id" class="followup-item">
           <div class="followup-header">
-            <span class="followup-time">{{ item.createTime || '-' }}</span>
+            <span class="followup-time">{{ formatDateTime(item.followupTime || item.createdAt) }}</span>
           </div>
           <div class="followup-content">{{ item.content }}</div>
           <div v-if="parseImages(item.images).length" class="followup-images">
@@ -106,6 +106,7 @@ import { Plus } from '@element-plus/icons-vue'
 import { listRecords, addFollowup, listFollowups } from '@/api/record'
 import { ElMessage } from 'element-plus'
 import { compressImage } from '@/utils/compressImage'
+import { formatDateTime } from '@/utils/format'
 
 const loading = ref(false)
 const saving = ref(false)
@@ -127,6 +128,8 @@ async function beforeUpload(file) {
   const isImage = file.type.startsWith('image/')
   if (!isImage) { ElMessage.error('只能上传图片格式'); return false }
   const compressed = await compressImage(file)
+  const result = compressed !== file ? compressed : file
+  if (result.size > 10 * 1024 * 1024) { ElMessage.error('图片大小不能超过 10MB'); return false }
   return compressed !== file ? compressed : true
 }
 

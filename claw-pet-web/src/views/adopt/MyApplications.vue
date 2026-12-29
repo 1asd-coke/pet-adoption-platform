@@ -29,17 +29,17 @@
         <div class="my-pets-grid">
           <article
             v-for="pet in myPets"
-            :key="pet.id"
+            :key="pet.recordId || pet.petId"
             class="my-pet-card"
-            @click="$router.push(`/pet/detail/${pet.id}`)"
+            @click="$router.push(`/pet/detail/${pet.petId}`)"
           >
             <div class="my-pet-icon">
-              <img v-if="pet.image" :src="pet.image" class="my-pet-img" />
+              <img v-if="pet.petCover" :src="pet.petCover" class="my-pet-img" />
               <span v-else>🐾</span>
             </div>
             <div class="my-pet-body">
-              <div class="my-pet-name">{{ pet.name }}</div>
-              <div class="my-pet-breed">{{ pet.breed }}</div>
+              <div class="my-pet-name">{{ pet.petName }}</div>
+              <div class="my-pet-breed">{{ pet.breed || '未知品种' }}</div>
               <div class="my-pet-date">领养于 {{ formatTime(pet.adoptedAt) }}</div>
             </div>
             <span class="my-pet-arrow">→</span>
@@ -71,8 +71,8 @@
               </div>
               <div class="app-meta">
                 <span class="app-time">📅 {{ formatTime(app.createdAt) }}</span>
-                <span v-if="app.status === 'rejected' && (app.rejectReason || app.remark)" class="app-reason">
-                  ❌ {{ app.rejectReason || app.remark }}
+                <span v-if="['rejected', 'cancelled', 'expired'].includes(app.status) && (app.rejectReason || app.remark)" class="app-reason">
+                  {{ app.status === 'expired' ? '⏰' : '❌' }} {{ app.rejectReason || app.remark }}
                 </span>
               </div>
             </div>
@@ -81,6 +81,10 @@
                 <span class="status-dot"></span>
                 {{ statusLabel(app.status) }}
               </span>
+              <template v-if="app.status === 'approved'">
+                <button v-if="!app.agreementSigned" class="app-sign" @click="openSign(app)">签署协议</button>
+                <a v-else-if="app.agreementPdfUrl" :href="app.agreementPdfUrl" target="_blank" rel="noopener" class="app-agree-link">查看协议 PDF</a>
+              </template>
               <button
                 v-if="app.status === 'pending'"
                 class="app-cancel"
@@ -97,7 +101,68 @@
           <button class="empty-btn" @click="$router.push('/pet')">去逛逛</button>
         </div>
       </div>
+
+      <!-- 探访预约 -->
+      <div v-if="visits.length" class="section">
+        <h3 class="section-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18" style="vertical-align:-3px;margin-right:6px"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+          我的探访预约
+        </h3>
+        <div class="plans-list">
+          <div v-for="visit in visits" :key="visit.id" class="plan-card">
+            <div class="plan-main">
+              <span class="plan-pet">{{ visit.petName || '到访咨询' }}</span>
+              <span class="plan-date">{{ visit.visitDate }} {{ visit.timeSlot }}</span>
+              <span v-if="visit.adminRemark" class="visit-remark">{{ visit.adminRemark }}</span>
+            </div>
+            <div class="plan-right">
+              <span class="plan-status" :class="`visit-${visit.status}`">{{ visitStatusLabel(visit.status) }}</span>
+              <button v-if="['pending', 'approved'].includes(visit.status)" class="app-cancel" @click="handleCancelVisit(visit.id)">取消预约</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 回访计划 -->
+      <div v-if="plans.length" class="section">
+        <h3 class="section-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18" style="vertical-align:-3px;margin-right:6px"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          回访计划
+        </h3>
+        <div class="plans-list">
+          <div v-for="plan in plans" :key="plan.id" class="plan-card">
+            <div class="plan-main">
+              <span class="plan-pet">{{ plan.petName || '已领养宠物' }}</span>
+              <span class="plan-date">应回访日期：{{ plan.dueDate }}</span>
+            </div>
+            <div class="plan-right">
+              <span v-if="plan.completedAt" class="plan-completed">完成于 {{ formatTime(plan.completedAt) }}</span>
+              <span class="plan-status" :class="`plan-${plan.status}`">{{ planStatusLabel(plan.status) }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
+
+    <el-dialog v-model="signVisible" title="签署领养协议" width="min(720px, calc(100vw - 24px))">
+      <div v-if="signLoading" v-loading="true" style="height:140px"></div>
+      <template v-else>
+        <h4 class="sign-title">
+          {{ signTemplate?.title || '领养协议' }}
+          <span class="sign-version">版本 {{ signTemplate?.version }}</span>
+        </h4>
+        <pre class="agreement-content">{{ signTemplate?.content }}</pre>
+        <el-checkbox v-model="signAgreed">我已认真阅读并同意《领养协议》全部条款</el-checkbox>
+        <el-input v-model="signedName" placeholder="请输入签署人真实姓名" maxlength="50" style="margin-top:12px" />
+        <p class="sign-hint">签署后将生成带内容哈希的 PDF 存档，并自动生成 7 / 30 / 90 天回访计划。</p>
+      </template>
+      <template #footer>
+        <el-button @click="signVisible = false">取消</el-button>
+        <el-button type="primary" :disabled="!signAgreed || !signedName.trim()" :loading="signing" @click="submitSign">
+          确认签署并生成 PDF
+        </el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -105,6 +170,8 @@
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { listApplications, cancelApplication } from '@/api/adopt'
+import { getAgreementInfo, signAgreement, getMyFollowupPlans } from '@/api/trust'
+import { getMyVisitAppointments, cancelVisitAppointment } from '@/api/visit'
 import { useUserStore } from '@/stores/user'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import request from '@/api'
@@ -115,9 +182,28 @@ const userStore = useUserStore()
 const loading = ref(false)
 const applications = ref([])
 const myPets = ref([])
+const plans = ref([])
+const visits = ref([])
+const signVisible = ref(false)
+const signLoading = ref(false)
+const signing = ref(false)
+const signTemplate = ref(null)
+const signTarget = ref(null)
+const signAgreed = ref(false)
+const signedName = ref('')
 
 function statusLabel(status) {
-  const map = { pending: '待审核', approved: '已通过', rejected: '已拒绝' }
+  const map = { pending: '待审核', approved: '已通过', rejected: '已拒绝', cancelled: '已取消', expired: '已过期' }
+  return map[status] || status
+}
+
+function planStatusLabel(status) {
+  const map = { pending: '待回访', done: '已完成', overdue: '已逾期' }
+  return map[status] || status
+}
+
+function visitStatusLabel(status) {
+  const map = { pending: '待确认', approved: '已通过', rejected: '未通过', completed: '已到访', cancelled: '已取消' }
   return map[status] || status
 }
 
@@ -129,15 +215,57 @@ function formatTime(t) {
 async function loadList() {
   loading.value = true
   try {
-    const [appRes, petRes] = await Promise.all([
-      listApplications({}),
-      request.get('/api/adopt/my-pets').catch(() => ({ data: [] }))
+    const [appRes, petRes, planRes, visitRes] = await Promise.all([
+      listApplications({ page: 1, size: 50 }),
+      request.get('/api/adopt/my-pets').catch(() => ({ data: [] })),
+      getMyFollowupPlans().catch(() => ({ data: [] })),
+      getMyVisitAppointments().catch(() => ({ data: [] }))
     ])
     applications.value = appRes.data?.records || appRes.data || []
-    myPets.value = petRes.data?.data || []
+    myPets.value = Array.isArray(petRes.data) ? petRes.data : []
+    plans.value = Array.isArray(planRes.data) ? planRes.data : []
+    visits.value = Array.isArray(visitRes.data) ? visitRes.data : []
   } finally {
     loading.value = false
   }
+}
+
+async function openSign(app) {
+  signTarget.value = app
+  signAgreed.value = false
+  signedName.value = userStore.userInfo?.nickname || ''
+  signVisible.value = true
+  signLoading.value = true
+  try {
+    const res = await getAgreementInfo(app.id)
+    signTemplate.value = res.data?.template || null
+  } catch {
+    signVisible.value = false
+  } finally {
+    signLoading.value = false
+  }
+}
+
+async function submitSign() {
+  if (!signTarget.value || !signAgreed.value || !signedName.value.trim()) return
+  signing.value = true
+  try {
+    await signAgreement(signTarget.value.id, signedName.value.trim())
+    ElMessage.success('协议签署成功，PDF 已存档')
+    signVisible.value = false
+    await loadList()
+  } finally {
+    signing.value = false
+  }
+}
+
+async function handleCancelVisit(id) {
+  try {
+    await ElMessageBox.confirm('确定要取消这条探访预约吗？', '提示', { type: 'warning' })
+    await cancelVisitAppointment(id)
+    ElMessage.success('预约已取消')
+    loadList()
+  } catch {}
 }
 
 async function handleCancel(id) {
@@ -403,6 +531,8 @@ onMounted(() => {
 .status-pending { background: rgba(255, 149, 0, 0.12); color: #ff9500; }
 .status-approved { background: rgba(52, 199, 89, 0.12); color: #34c759; }
 .status-rejected { background: rgba(245, 108, 108, 0.12); color: #f56c6c; }
+.status-cancelled { background: rgba(144, 147, 153, 0.15); color: #909399; }
+.status-expired { background: rgba(144, 147, 153, 0.15); color: #909399; }
 
 .app-cancel {
   background: transparent;
@@ -419,6 +549,68 @@ onMounted(() => {
   background: #f56c6c;
   color: #fff;
 }
+.app-sign {
+  background: var(--brand-primary);
+  border: none;
+  color: #fff;
+  padding: 5px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  cursor: pointer;
+  font-family: inherit;
+}
+.app-agree-link {
+  font-size: 12px;
+  color: var(--brand-primary);
+  text-decoration: none;
+  border: 1px solid var(--brand-primary);
+  padding: 4px 10px;
+  border-radius: 8px;
+}
+.sign-title { margin: 0 0 10px; color: var(--text-primary); font-size: 16px; }
+.sign-version { font-size: 12px; color: var(--text-secondary); margin-left: 8px; }
+.agreement-content {
+  max-height: 260px;
+  overflow: auto;
+  white-space: pre-wrap;
+  background: var(--bg-secondary);
+  border-radius: 10px;
+  padding: 12px;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--text-primary);
+  font-family: inherit;
+  margin: 0 0 12px;
+}
+.sign-hint { font-size: 12px; color: var(--text-tertiary); margin: 10px 0 0; }
+
+/* ===== 回访计划 ===== */
+.plans-list { display: flex; flex-direction: column; gap: 10px; }
+.plan-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: rgba(255, 255, 255, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 14px;
+  padding: 14px 18px;
+}
+.plan-main { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.plan-pet { font-weight: 700; color: var(--text-primary); font-size: 14px; }
+.plan-date { font-size: 12px; color: var(--text-secondary); }
+.plan-right { display: flex; align-items: center; gap: 10px; }
+.plan-completed { font-size: 12px; color: var(--text-tertiary); }
+.plan-status { font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 8px; }
+.plan-pending { background: rgba(255, 149, 0, 0.12); color: #ff9500; }
+.plan-done { background: rgba(52, 199, 89, 0.12); color: #34c759; }
+.plan-overdue { background: rgba(245, 108, 108, 0.12); color: #f56c6c; }
+.visit-remark { font-size: 12px; color: var(--text-secondary); }
+.plan-status.visit-pending { color: #b26a00; background: rgba(255, 149, 0, 0.12); }
+.plan-status.visit-approved { color: #1f7a3d; background: rgba(52, 199, 89, 0.14); }
+.plan-status.visit-rejected { color: #b3261e; background: rgba(255, 59, 48, 0.12); }
+.plan-status.visit-completed { color: #1f5f99; background: rgba(59, 130, 246, 0.14); }
+.plan-status.visit-cancelled { color: var(--text-secondary); background: var(--bg-secondary); }
 
 /* ===== 空状态 ===== */
 .empty-state {

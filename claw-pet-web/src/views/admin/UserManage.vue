@@ -30,7 +30,7 @@
         </el-table-column>
         <el-table-column label="注册时间" min-width="160">
           <template #default="{ row }">
-            {{ row.createTime || '-' }}
+            {{ formatDateTime(row.createdAt) }}
           </template>
         </el-table-column>
         <el-table-column label="操作" width="120" fixed="right">
@@ -55,6 +55,7 @@
 import { ref, onMounted } from 'vue'
 import { listUsers, deleteUser } from '@/api/user'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { formatDateTime } from '@/utils/format'
 
 const loading = ref(false)
 const userList = ref([])

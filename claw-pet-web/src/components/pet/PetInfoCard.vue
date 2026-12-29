@@ -16,8 +16,8 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
           </div>
           <div class="fact-text">
-            <div class="fact-value">{{ pet.age }}</div>
-            <div class="fact-label">岁</div>
+            <div class="fact-value">{{ ageText(pet.age) }}</div>
+            <div class="fact-label">年龄</div>
           </div>
         </div>
         <div class="fact">
@@ -36,25 +36,25 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L4 22h16L12 2z"/></svg>
           </div>
           <div class="fact-text">
-            <div class="fact-value">{{ pet.weight }}</div>
-            <div class="fact-label">kg</div>
+            <div class="fact-value">{{ weightText(pet.weight) }}</div>
+            <div class="fact-label">体重</div>
           </div>
         </div>
-        <div class="fact" :class="`fact-${pet.healthStatus === 'healthy' ? 'ok' : 'warn'}`">
+        <div class="fact" :class="`fact-${healthInfo.tone}`">
           <div class="fact-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
           </div>
           <div class="fact-text">
-            <div class="fact-value">{{ pet.healthStatus === 'healthy' ? '健康' : pet.healthStatus === 'recovering' ? '恢复中' : '未知' }}</div>
+            <div class="fact-value">{{ healthInfo.label }}</div>
             <div class="fact-label">身体状态</div>
           </div>
         </div>
-        <div class="fact" :class="`fact-${pet.vaccineStatus === 'done' ? 'ok' : 'warn'}`">
+        <div class="fact" :class="`fact-${vaccineInfo.tone}`">
           <div class="fact-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
           </div>
           <div class="fact-text">
-            <div class="fact-value">{{ pet.vaccineStatus === 'done' ? '已接种' : '未接种' }}</div>
+            <div class="fact-value">{{ vaccineInfo.label }}</div>
             <div class="fact-label">疫苗</div>
           </div>
         </div>
@@ -64,7 +64,7 @@
           </div>
           <div class="fact-text">
             <div class="fact-value">{{ isFavorited ? '已收藏' : '收藏' }}</div>
-            <div class="fact-label">这只小家伙</div>
+            <div class="fact-label">收藏状态</div>
           </div>
         </div>
       </div>
@@ -96,6 +96,7 @@
 
 <script setup>
 import { computed } from 'vue'
+import { ageText, weightText } from '@/utils/format'
 
 const props = defineProps({
   pet: { type: Object, required: true },
@@ -109,6 +110,24 @@ const statusText = computed(() => {
   const s = props.pet?.status
   if (!s) return '待领养'
   return statusMap[s] || '待领养'
+})
+
+const healthInfo = computed(() => {
+  const map = {
+    healthy: { label: '健康', tone: 'ok' },
+    recovering: { label: '恢复中', tone: 'warn' },
+    sick: { label: '生病', tone: 'warn' }
+  }
+  return map[props.pet?.healthStatus] || { label: '未知', tone: 'warn' }
+})
+
+const vaccineInfo = computed(() => {
+  const map = {
+    vaccinated: { label: '已接种', tone: 'ok' },
+    vaccinating: { label: '接种中', tone: 'warn' },
+    unvaccinated: { label: '未接种', tone: 'warn' }
+  }
+  return map[props.pet?.vaccineStatus] || { label: '未知', tone: 'warn' }
 })
 </script>
 
@@ -146,6 +165,7 @@ const statusText = computed(() => {
 }
 .dot-adopting { background: #ff9500; box-shadow: 0 0 0 3px rgba(255, 149, 0, 0.2); }
 .dot-adopted { background: #aeaeb2; box-shadow: 0 0 0 3px rgba(174, 174, 178, 0.2); }
+.dot-offline { background: var(--text-tertiary); box-shadow: 0 0 0 3px var(--surface-primary); }
 @keyframes pulse {
   0%, 100% { transform: scale(1); }
   50% { transform: scale(1.2); }
@@ -185,10 +205,10 @@ const statusText = computed(() => {
 .fact-ok { background: rgba(52, 199, 89, 0.06); border-color: rgba(52, 199, 89, 0.2); }
 .fact-warn { background: rgba(255, 149, 0, 0.06); border-color: rgba(255, 149, 0, 0.2); }
 .fact-fav { cursor: pointer; }
-.fact-fav:hover { background: rgba(255, 142, 201, 0.1); border-color: var(--brand-primary); }
-.fact-fav.active { background: rgba(255, 94, 138, 0.1); border-color: var(--brand-primary); }
-.fact-fav.active .fact-icon { color: #ff5e8a; }
-.fact-fav .fact-icon { color: #b0a8c0; }
+.fact-fav:hover { background: var(--surface-primary); border-color: var(--brand-primary); }
+.fact-fav.active { background: var(--surface-primary); border-color: var(--brand-primary); }
+.fact-fav.active .fact-icon { color: var(--brand-primary); }
+.fact-fav .fact-icon { color: var(--text-tertiary); }
 
 .fact-icon {
   width: 36px; height: 36px;
@@ -212,7 +232,7 @@ const statusText = computed(() => {
   margin-top: 1px;
 }
 .gender-male { color: #378add; }
-.gender-female { color: #ff5e8a; }
+.gender-female { color: var(--brand-primary); }
 
 /* ===== Info Actions (Slot) ===== */
 .info-actions { padding-top: 4px; }
@@ -258,7 +278,7 @@ const statusText = computed(() => {
 .about-text {
   flex: 1;
   font-size: 15px;
-  color: #4a4a5a;
+  color: var(--text-secondary);
   line-height: 1.9;
   margin: 0;
   white-space: pre-wrap;

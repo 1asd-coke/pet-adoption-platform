@@ -3,7 +3,8 @@ package com.clawpet.config;
 import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import com.fasterxml.jackson.annotation.PropertyAccessor;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.jsontype.impl.LaissezFaireSubTypeValidator;
+import com.fasterxml.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
+import com.fasterxml.jackson.databind.jsontype.PolymorphicTypeValidator;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.EnableCaching;
@@ -65,7 +66,6 @@ public class RedisConfig {
         // 预定义的缓存名称及其 TTL
         Map<String, RedisCacheConfiguration> configMap = new HashMap<>();
         configMap.put("petList", defaultConfig);
-        configMap.put("petDetail", defaultConfig);
         configMap.put("statsHome", defaultConfig);
         configMap.put("statsDashboard", defaultConfig);
         configMap.put("categoryList", defaultConfig.entryTtl(Duration.ofMinutes(30)));
@@ -76,10 +76,31 @@ public class RedisConfig {
                 .build();
     }
 
-    private Jackson2JsonRedisSerializer<Object> jacksonSerializer() {
+    /**
+     * 缓存序列化只允许项目实体/MyBatis-Plus 分页与 JDK 集合/时间类型，
+     * 不再使用 LaissezFaireSubTypeValidator 允许任意类反序列化。
+     */
+    Jackson2JsonRedisSerializer<Object> jacksonSerializer() {
         ObjectMapper mapper = new ObjectMapper();
         mapper.setVisibility(PropertyAccessor.ALL, JsonAutoDetect.Visibility.ANY);
-        mapper.activateDefaultTyping(LaissezFaireSubTypeValidator.instance, ObjectMapper.DefaultTyping.NON_FINAL);
+        PolymorphicTypeValidator typeValidator = BasicPolymorphicTypeValidator.builder()
+                .allowIfSubType("com.clawpet.")
+                .allowIfSubType("com.baomidou.mybatisplus.")
+                .allowIfSubType("java.util.")
+                .allowIfSubType("java.time.")
+                .allowIfSubType("java.math.")
+                .allowIfSubType("java.lang.Long")
+                .allowIfSubType("java.lang.Integer")
+                .allowIfSubType("java.lang.Double")
+                .allowIfSubType("java.lang.Float")
+                .allowIfSubType("java.lang.Short")
+                .allowIfSubType("java.lang.Byte")
+                .allowIfSubType("java.lang.Boolean")
+                .allowIfSubType("java.lang.Character")
+                .allowIfSubType("java.lang.String")
+                .allowIfSubType("java.lang.Number")
+                .build();
+        mapper.activateDefaultTyping(typeValidator, ObjectMapper.DefaultTyping.NON_FINAL);
         // 支持 Java 8 日期类型
         mapper.registerModule(new JavaTimeModule());
         return new Jackson2JsonRedisSerializer<>(mapper, Object.class);

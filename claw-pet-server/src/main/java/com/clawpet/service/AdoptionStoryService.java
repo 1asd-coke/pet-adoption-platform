@@ -17,8 +17,11 @@ public interface AdoptionStoryService {
     /** 领养人发布 */
     void publish(Long userId, Long recordId, String story);
 
-    /** 领养人更新 */
+    /** 领养人按领养记录更新（兼容旧接口；同一记录多篇时会拒绝） */
     void update(Long userId, Long recordId, String story);
+
+    /** 领养人按故事 ID 更新 */
+    void updateStory(Long userId, Long storyId, String story);
 
     /** 管理员切换展示 */
     void toggleShowcase(Long id, boolean showcase);

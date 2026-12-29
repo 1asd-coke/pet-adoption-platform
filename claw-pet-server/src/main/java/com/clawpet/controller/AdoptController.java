@@ -1,5 +1,6 @@
 package com.clawpet.controller;
 
+import com.clawpet.common.BusinessException;
 import com.clawpet.common.Result;
 import com.clawpet.entity.AdoptApplication;
 import com.clawpet.entity.AdoptRecord;
@@ -9,8 +10,11 @@ import com.clawpet.mapper.AdoptRecordMapper;
 import com.clawpet.mapper.PetImageMapper;
 import com.clawpet.mapper.PetInfoMapper;
 import com.clawpet.service.AdoptService;
+import com.clawpet.service.AgreementService;
+import com.clawpet.service.AuditService;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
@@ -28,12 +32,18 @@ public class AdoptController {
     private final AdoptRecordMapper adoptRecordMapper;
     private final PetInfoMapper petInfoMapper;
     private final PetImageMapper petImageMapper;
+    private final AgreementService agreementService;
+    private final AuditService auditService;
 
-    public AdoptController(AdoptService adoptService, AdoptRecordMapper adoptRecordMapper, PetInfoMapper petInfoMapper, PetImageMapper petImageMapper) {
+    public AdoptController(AdoptService adoptService, AdoptRecordMapper adoptRecordMapper,
+                           PetInfoMapper petInfoMapper, PetImageMapper petImageMapper,
+                           AgreementService agreementService, AuditService auditService) {
         this.adoptService = adoptService;
         this.adoptRecordMapper = adoptRecordMapper;
         this.petInfoMapper = petInfoMapper;
         this.petImageMapper = petImageMapper;
+        this.agreementService = agreementService;
+        this.auditService = auditService;
     }
 
     /** 获取当前用户已领养的宠物列表 */
@@ -75,6 +85,8 @@ public class AdoptController {
         if (isAdmin) return Result.badRequest("管理员不能提交领养申请");
         app.setUserId(userId);
         adoptService.apply(app);
+        auditService.record("APPLY_ADOPT", "ADOPT_APPLICATION", app.getId(), null,
+                Map.of("petId", app.getPetId(), "userId", userId));
         return Result.success("申请成功", null);
     }
 
@@ -90,29 +102,51 @@ public class AdoptController {
             Authentication authentication) {
         String role = authentication.getAuthorities().stream()
                 .findFirst().map(a -> a.getAuthority()).orElse("");
+        Page<AdoptApplication> result;
         if ("ROLE_ADMIN".equals(role)) {
-            return Result.success(adoptService.listAll(page, size, status));
+            result = adoptService.listAll(page, size, status);
         } else {
             Long userId = (Long) authentication.getPrincipal();
-            return Result.success(adoptService.listByUser(page, size, userId));
+            result = adoptService.listByUser(page, size, userId);
         }
+        if (result != null) {
+            agreementService.enrichApplications(result.getRecords());
+        }
+        return Result.success(result);
     }
 
-    /** 根据 ID 获取申请详情 */
+    /** 根据 ID 获取申请详情（仅本人或管理员） */
     @GetMapping("/{id}")
-    public Result<AdoptApplication> getById(@PathVariable Long id) {
-        return Result.success(adoptService.getById(id));
+    public Result<AdoptApplication> getById(Authentication authentication, @PathVariable Long id) {
+        AdoptApplication app = adoptService.getById(id);
+        Long userId = (Long) authentication.getPrincipal();
+        boolean isAdmin = authentication.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+        if (!isAdmin && !userId.equals(app.getUserId())) {
+            throw new AccessDeniedException("无权查看他人申请");
+        }
+        agreementService.enrichApplications(List.of(app));
+        return Result.success(app);
     }
 
     /** 管理员审核领养申请 */
     @PutMapping("/review")
     @PreAuthorize("hasRole('ADMIN')")
     public Result<Void> review(Authentication authentication, @RequestBody Map<String, Object> body) {
-        Long id = Long.valueOf(body.get("id").toString());
-        String status = (String) body.get("status");
-        String rejectReason = (String) body.getOrDefault("rejectReason", null);
+        if (body.get("id") == null) throw BusinessException.badRequest("申请ID不能为空");
+        Long id;
+        try {
+            id = Long.valueOf(body.get("id").toString());
+        } catch (NumberFormatException e) {
+            throw BusinessException.badRequest("申请ID格式不正确");
+        }
+        String status = body.get("status") == null ? null : body.get("status").toString();
+        String rejectReason = body.get("rejectReason") == null ? null : body.get("rejectReason").toString();
         Long reviewUserId = (Long) authentication.getPrincipal();
         adoptService.review(id, status, rejectReason, reviewUserId);
+        auditService.record("REVIEW_ADOPT", "ADOPT_APPLICATION", id, null,
+                Map.of("status", status == null ? "" : status,
+                        "rejectReason", rejectReason == null ? "" : rejectReason));
         return Result.success();
     }
 
@@ -121,6 +155,7 @@ public class AdoptController {
     public Result<Void> cancel(@PathVariable Long id, Authentication authentication) {
         Long userId = (Long) authentication.getPrincipal();
         adoptService.cancel(id, userId);
+        auditService.record("CANCEL_ADOPT", "ADOPT_APPLICATION", id, null, Map.of("userId", userId));
         return Result.success();
     }
 
@@ -129,6 +164,7 @@ public class AdoptController {
     @PreAuthorize("hasRole('ADMIN')")
     public Result<Void> delete(@PathVariable Long id) {
         adoptService.delete(id);
+        auditService.record("DELETE_ADOPT", "ADOPT_APPLICATION", id, null, null);
         return Result.success("删除成功", null);
     }
 }

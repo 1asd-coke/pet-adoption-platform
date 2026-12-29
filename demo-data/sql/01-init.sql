@@ -10,7 +10,7 @@
 -- 显式声明一次，Navicat / 命令行手动导入也同样安全。
 SET NAMES utf8mb4;
 
-CREATE TABLE `pet_category` (
+CREATE TABLE IF NOT EXISTS `pet_category` (
   `id` bigint NOT NULL AUTO_INCREMENT COMMENT '分类ID',
   `name` varchar(50) NOT NULL COMMENT '分类名称',
   `icon` varchar(200) DEFAULT '' COMMENT '图标',
@@ -21,7 +21,7 @@ CREATE TABLE `pet_category` (
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='宠物分类表';
 
-CREATE TABLE `users` (
+CREATE TABLE IF NOT EXISTS `users` (
   `id` bigint NOT NULL AUTO_INCREMENT COMMENT '用户ID',
   `username` varchar(50) NOT NULL COMMENT '用户名',
   `password` varchar(255) NOT NULL COMMENT '密码',
@@ -41,7 +41,7 @@ CREATE TABLE `users` (
   UNIQUE KEY `uk_username` (`username`)
 ) ENGINE=InnoDB AUTO_INCREMENT=9 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='用户表';
 
-CREATE TABLE `pet_info` (
+CREATE TABLE IF NOT EXISTS `pet_info` (
   `id` bigint NOT NULL AUTO_INCREMENT COMMENT '宠物ID',
   `name` varchar(100) NOT NULL COMMENT '宠物名称',
   `category_id` bigint DEFAULT NULL COMMENT '分类ID',
@@ -63,7 +63,7 @@ CREATE TABLE `pet_info` (
   KEY `idx_status` (`status`)
 ) ENGINE=InnoDB AUTO_INCREMENT=24 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='宠物信息表';
 
-CREATE TABLE `pet_image` (
+CREATE TABLE IF NOT EXISTS `pet_image` (
   `id` bigint NOT NULL AUTO_INCREMENT,
   `pet_id` bigint NOT NULL COMMENT '宠物ID',
   `url` varchar(500) NOT NULL COMMENT '图片URL',
@@ -74,7 +74,7 @@ CREATE TABLE `pet_image` (
   KEY `idx_pet_id` (`pet_id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=49 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='宠物图片表';
 
-CREATE TABLE `shelter_info` (
+CREATE TABLE IF NOT EXISTS `shelter_info` (
   `id` bigint NOT NULL AUTO_INCREMENT COMMENT 'ID',
   `name` varchar(100) DEFAULT '' COMMENT '收容所名称',
   `address` varchar(300) DEFAULT '' COMMENT '地址',
@@ -89,7 +89,7 @@ CREATE TABLE `shelter_info` (
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='收容所信息表';
 
-CREATE TABLE `pet_comment` (
+CREATE TABLE IF NOT EXISTS `pet_comment` (
   `id` bigint NOT NULL AUTO_INCREMENT COMMENT '评论ID',
   `pet_id` bigint DEFAULT NULL COMMENT '宠物ID',
   `user_id` bigint DEFAULT NULL COMMENT '用户ID',
@@ -102,7 +102,7 @@ CREATE TABLE `pet_comment` (
   KEY `idx_pet` (`pet_id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=47 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='评论表';
 
-CREATE TABLE `pet_favorite` (
+CREATE TABLE IF NOT EXISTS `pet_favorite` (
   `id` bigint NOT NULL AUTO_INCREMENT COMMENT '收藏ID',
   `user_id` bigint DEFAULT NULL COMMENT '用户ID',
   `pet_id` bigint DEFAULT NULL COMMENT '宠物ID',
@@ -111,7 +111,7 @@ CREATE TABLE `pet_favorite` (
   UNIQUE KEY `uk_user_pet` (`user_id`,`pet_id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=17 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='收藏表';
 
-CREATE TABLE `adopt_application` (
+CREATE TABLE IF NOT EXISTS `adopt_application` (
   `id` bigint NOT NULL AUTO_INCREMENT COMMENT '申请ID',
   `pet_id` bigint DEFAULT NULL COMMENT '宠物ID',
   `user_id` bigint DEFAULT NULL COMMENT '申请人ID',
@@ -120,7 +120,7 @@ CREATE TABLE `adopt_application` (
   `experience` varchar(200) DEFAULT '' COMMENT '养宠经验',
   `contact_phone` varchar(20) DEFAULT '' COMMENT '联系电话',
   `contact_address` varchar(200) DEFAULT '' COMMENT '联系地址',
-  `status` varchar(20) DEFAULT 'pending' COMMENT '状态: pending/approved/rejected',
+  `status` varchar(20) DEFAULT 'pending' COMMENT '状态: pending/approved/rejected/cancelled/expired',
   `reject_reason` varchar(500) DEFAULT '' COMMENT '拒绝原因',
   `review_user_id` bigint DEFAULT NULL COMMENT '审核人ID',
   `review_time` datetime DEFAULT NULL COMMENT '审核时间',
@@ -132,7 +132,24 @@ CREATE TABLE `adopt_application` (
   KEY `idx_status` (`status`)
 ) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='领养申请表';
 
-CREATE TABLE `adopt_record` (
+CREATE TABLE IF NOT EXISTS `adopt_event` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '事件ID',
+  `application_id` bigint NOT NULL COMMENT '领养申请ID',
+  `pet_id` bigint DEFAULT NULL COMMENT '宠物ID',
+  `user_id` bigint DEFAULT NULL COMMENT '申请人ID',
+  `event_type` varchar(30) NOT NULL COMMENT 'APPLIED/APPROVED/REJECTED/CANCELLED/EXPIRED/DELETED',
+  `from_status` varchar(20) DEFAULT NULL COMMENT '变更前状态',
+  `to_status` varchar(20) DEFAULT NULL COMMENT '变更后状态',
+  `operator_id` bigint DEFAULT NULL COMMENT '操作人ID，系统为0',
+  `note` varchar(500) DEFAULT '' COMMENT '备注/原因',
+  `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_event_application` (`application_id`),
+  KEY `idx_event_pet` (`pet_id`),
+  KEY `idx_event_created` (`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='领养状态变更事件表';
+
+CREATE TABLE IF NOT EXISTS `adopt_record` (
   `id` bigint NOT NULL AUTO_INCREMENT COMMENT '记录ID',
   `application_id` bigint DEFAULT NULL COMMENT '申请ID',
   `pet_id` bigint DEFAULT NULL COMMENT '宠物ID',
@@ -145,7 +162,7 @@ CREATE TABLE `adopt_record` (
   KEY `idx_application` (`application_id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='领养记录表';
 
-CREATE TABLE `followup_record` (
+CREATE TABLE IF NOT EXISTS `followup_record` (
   `id` bigint NOT NULL AUTO_INCREMENT COMMENT '回访ID',
   `record_id` bigint DEFAULT NULL COMMENT '领养记录ID',
   `content` text COMMENT '回访内容',
@@ -156,7 +173,7 @@ CREATE TABLE `followup_record` (
   KEY `idx_record` (`record_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='回访记录表';
 
-CREATE TABLE `notification` (
+CREATE TABLE IF NOT EXISTS `notification` (
   `id` bigint NOT NULL AUTO_INCREMENT COMMENT '通知ID',
   `user_id` bigint NOT NULL COMMENT '接收通知的用户ID',
   `type` varchar(20) NOT NULL COMMENT '通知类型',
@@ -170,7 +187,7 @@ CREATE TABLE `notification` (
   KEY `idx_created` (`created_at`)
 ) ENGINE=InnoDB AUTO_INCREMENT=18 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='通知表';
 
-CREATE TABLE `user_security_question` (
+CREATE TABLE IF NOT EXISTS `user_security_question` (
   `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
   `user_id` bigint NOT NULL COMMENT '用户ID',
   `question` varchar(255) NOT NULL COMMENT '密保问题',
@@ -271,7 +288,8 @@ INSERT INTO adoption_guide (id, title, content) VALUES (
 -- 六：小常识初始内容
 -- ========================================
 
-INSERT INTO pet_tip (title, content, sort) VALUES
-('领养宠物的准备', '在领养之前，请确保您已经准备好以下物品：\n1. 食盆、水盆\n2. 合适的宠物粮食\n3. 牵引绳、项圈（狗狗）\n4. 猫砂盆、猫砂（猫咪）\n5. 舒适的窝或垫子\n6. 适合的玩具\n7. 身份证件', 1),
-('如何与新领养的宠物建立信任', '新领养的宠物需要时间适应新环境，建议：\n1. 给它一个安静的小空间，让它能躲藏休息\n2. 不要急着强行互动，让它主动接近你\n3. 用零食建立正面关联\n4. 保持规律喂食和作息\n5. 多用温和的语气和缓慢的动作\n6. 第一次 1-2 周内尽量不带它外出', 2),
-('宠物定期体检的重要性', '即使是领养的健康宠物，也建议：\n1. 每年至少体检一次\n2. 按时接种疫苗\n3. 定期驱虫（体内 + 体外）\n4. 绝育手术建议在 6-12 月龄进行\n5. 出现异常及时就医，不要自行用药', 3);
+INSERT INTO pet_tip (id, title, content, sort) VALUES
+(1, '领养宠物的准备', '在领养之前，请确保您已经准备好以下物品：\n1. 食盆、水盆\n2. 合适的宠物粮食\n3. 牵引绳、项圈（狗狗）\n4. 猫砂盆、猫砂（猫咪）\n5. 舒适的窝或垫子\n6. 适合的玩具\n7. 身份证件', 1),
+(2, '如何与新领养的宠物建立信任', '新领养的宠物需要时间适应新环境，建议：\n1. 给它一个安静的小空间，让它能躲藏休息\n2. 不要急着强行互动，让它主动接近你\n3. 用零食建立正面关联\n4. 保持规律喂食和作息\n5. 多用温和的语气和缓慢的动作\n6. 第一次 1-2 周内尽量不带它外出', 2),
+(3, '宠物定期体检的重要性', '即使是领养的健康宠物，也建议：\n1. 每年至少体检一次\n2. 按时接种疫苗\n3. 定期驱虫（体内 + 体外）\n4. 绝育手术建议在 6-12 月龄进行\n5. 出现异常及时就医，不要自行用药', 3)
+ON DUPLICATE KEY UPDATE title = VALUES(title), content = VALUES(content), sort = VALUES(sort);

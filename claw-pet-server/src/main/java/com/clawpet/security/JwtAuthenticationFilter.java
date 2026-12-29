@@ -33,8 +33,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         String token = extractToken(request);
 
-        // 令牌存在且有效则设置认证信息
-        if (StringUtils.hasText(token) && jwtUtil.validateToken(token)) {
+        // 只有有效的登录访问令牌才设置认证信息；密码重置令牌不能当登录态使用
+        if (StringUtils.hasText(token) && jwtUtil.isAccessToken(token)) {
             Long userId = jwtUtil.getUserIdFromToken(token);
             String username = jwtUtil.getUsernameFromToken(token);
             String role = jwtUtil.getRoleFromToken(token);

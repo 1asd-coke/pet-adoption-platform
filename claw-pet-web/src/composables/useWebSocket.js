@@ -1,41 +1,54 @@
 /**
  * composables/useWebSocket.js - WebSocket 通知连接管理
- * 支持自动重连（指数退避，最大 30 秒），提供连接/断开/消息监听能力
+ * 通过一次性 ticket 建连（不把登录 token 放进 URL），支持自动重连（指数退避，最大 30 秒）
  */
 import { ref, onUnmounted } from 'vue'
+import { getWsTicket } from '@/api/auth'
 
 export function useWebSocket() {
   let ws = null
   let reconnectTimer = null
   let reconnectDelay = 1000
+  let shouldReconnect = false
   const isConnected = ref(false)
 
   // 消息监听器集合
   const listeners = new Set()
 
-  /**
-   * 建立 WebSocket 连接
-   * @param {string} token - 认证 token（拼接在 URL 查询参数中）
-   */
-  function connect(token) {
-    if (!token) return
-    // 先断开已有连接，避免重复
-    disconnect()
+  /** 建立 WebSocket 连接（每次连接/重连都先申请新的一次性 ticket） */
+  async function connect() {
+    if (shouldReconnect) return
+    shouldReconnect = true
+    await openConnection()
+  }
 
-    // 根据当前页面协议自动选择 ws:// 或 wss://
+  async function openConnection() {
+    if (!shouldReconnect) return
+    clearTimeout(reconnectTimer)
+    closeSocket()
+
+    let ticket
+    try {
+      const res = await getWsTicket()
+      ticket = res.data?.ticket
+      if (!ticket) throw new Error('未获取到 WebSocket 票据')
+    } catch {
+      scheduleReconnect()
+      return
+    }
+
     const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
     const host = location.host
-    const url = `${protocol}//${host}/ws/notification?token=${token}`
+    const url = `${protocol}//${host}/ws/notification?ticket=${encodeURIComponent(ticket)}`
 
     try {
       ws = new WebSocket(url)
 
       ws.onopen = () => {
         isConnected.value = true
-        reconnectDelay = 1000 // 重置重连间隔
+        reconnectDelay = 1000
       }
 
-      // 收到消息后分发给所有注册的监听器
       ws.onmessage = (event) => {
         try {
           const data = JSON.parse(event.data)
@@ -46,28 +59,32 @@ export function useWebSocket() {
       ws.onclose = () => {
         isConnected.value = false
         ws = null
-        scheduleReconnect(token)
+        if (shouldReconnect) scheduleReconnect()
       }
 
       ws.onerror = () => {
         ws?.close()
       }
     } catch {
-      scheduleReconnect(token)
+      scheduleReconnect()
     }
   }
 
-  /** 断开 WebSocket 连接，清除重连定时器 */
-  function disconnect() {
-    clearTimeout(reconnectTimer)
+  function closeSocket() {
     if (ws) {
-      // 清除事件回调，避免断线时触发重连
       ws.onclose = null
       ws.onerror = null
       ws.close()
       ws = null
     }
     isConnected.value = false
+  }
+
+  /** 断开 WebSocket 连接，清除重连定时器 */
+  function disconnect() {
+    shouldReconnect = false
+    clearTimeout(reconnectTimer)
+    closeSocket()
   }
 
   /**
@@ -83,12 +100,12 @@ export function useWebSocket() {
   /**
    * 自动重连（指数退避）
    * 重连延迟按 1s → 2s → 4s → ... → 30s 递增
-   * @param {string} token
    */
-  function scheduleReconnect(token) {
+  function scheduleReconnect() {
+    if (!shouldReconnect) return
     clearTimeout(reconnectTimer)
     reconnectTimer = setTimeout(() => {
-      if (token) connect(token)
+      openConnection()
       reconnectDelay = Math.min(reconnectDelay * 2, 30000)
     }, reconnectDelay)
   }

@@ -1,10 +1,9 @@
 <template>
-  <!-- 鼠标发光映射 -->
-  <MouseGlow />
   <!-- 后台布局容器：固定侧栏 + 顶栏 + 路由内容区 -->
   <el-container class="admin-layout">
+    <div v-if="sidebarOpen" class="sidebar-overlay" @click="sidebarOpen = false"></div>
     <!-- Sidebar -->
-    <el-aside width="200px" class="admin-sidebar">
+    <el-aside width="200px" class="admin-sidebar" :class="{ 'is-open': sidebarOpen }">
       <div class="sidebar-header" @click="goHome">
         <svg class="sidebar-logo" viewBox="0 0 24 24" width="22" height="22" fill="var(--brand-primary)">
           <ellipse cx="12" cy="16" rx="5" ry="4"/>
@@ -38,6 +37,10 @@
         <el-menu-item index="/admin/record-manage">
           <el-icon><List /></el-icon>
           <span>领养记录</span>
+        </el-menu-item>
+        <el-menu-item index="/admin/trust">
+          <el-icon><Lock /></el-icon>
+          <span>信任管理</span>
         </el-menu-item>
         <el-menu-item index="/admin/user-manage">
           <el-icon><User /></el-icon>
@@ -91,8 +94,14 @@
     <el-container class="admin-main-area">
       <!-- 顶栏 - 显示当前页面标题 -->
       <el-header class="admin-header">
-        <h2 class="header-title">{{ headerTitle }}</h2>
+        <div class="header-left">
+          <button class="mobile-menu-btn" type="button" aria-label="打开后台菜单" @click="sidebarOpen = !sidebarOpen">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <h2 class="header-title">{{ headerTitle }}</h2>
+        </div>
         <div class="header-tags">
+          <button class="dark-toggle" type="button" @click="toggleDark">{{ isDark ? '浅色模式' : '深色模式' }}</button>
           <span class="header-tag">
             <span class="tag-dot"></span>
             管理后台
@@ -108,14 +117,20 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
-import MouseGlow from '@/components/MouseGlow.vue'
+import { toggleDarkMode, getSavedDarkMode } from '@/utils/dark'
 
 const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
+const sidebarOpen = ref(false)
+const isDark = ref(document.documentElement.classList.contains('dark') || getSavedDarkMode())
+function toggleDark() {
+  isDark.value = toggleDarkMode()
+}
+watch(() => route.path, () => { sidebarOpen.value = false })
 
 /** 路由路径 → 中文标题映射 */
 const routeTitles = {
@@ -124,6 +139,7 @@ const routeTitles = {
   '/admin/category-manage': '分类管理',
   '/admin/adopt-manage': '领养管理',
   '/admin/record-manage': '领养记录',
+  '/admin/trust': '信任管理',
   '/admin/user-manage': '用户管理',
   '/admin/shelter-edit': '收容所信息',
   '/admin/story-manage': '故事管理',
@@ -145,7 +161,8 @@ function handleCommand(cmd) {
 
 /** 点击侧栏 Logo 回到仪表盘 */
 function goHome() {
-  router.push('/admin/dashboard').then(() => location.reload())
+  sidebarOpen.value = false
+  router.push('/admin/dashboard')
 }
 </script>
 
@@ -158,7 +175,8 @@ function goHome() {
 
 /* ===== Sidebar ===== */
 .admin-sidebar {
-  background: rgba(255, 255, 255, 0.4);
+  background: var(--bg-card);
+  background: color-mix(in srgb, var(--bg-card) 72%, transparent);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   display: flex;
@@ -169,8 +187,28 @@ function goHome() {
   bottom: 0;
   z-index: 100;
   width: 200px;
-  border-right: 1px solid rgba(255, 255, 255, 0.5);
+  border-right: 1px solid var(--border-light);
 }
+.sidebar-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+  z-index: 99;
+}
+.mobile-menu-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.mobile-menu-btn:hover { background: var(--bg-secondary); }
+.header-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
 
 .sidebar-header {
   padding: 22px 16px 18px;
@@ -210,7 +248,7 @@ function goHome() {
 }
 
 .sidebar-menu .el-menu-item:hover {
-  background: rgba(255, 255, 255, 0.5);
+  background: var(--surface-primary);
   color: var(--text-primary);
   transform: translateX(2px);
 }
@@ -269,10 +307,11 @@ function goHome() {
 }
 
 .admin-header {
-  background: rgba(255, 255, 255, 0.4);
+  background: var(--bg-card);
+  background: color-mix(in srgb, var(--bg-card) 72%, transparent);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.5);
+  border-bottom: 1px solid var(--border-light);
   height: 60px;
   padding: 0 24px;
   display: flex;
@@ -289,11 +328,21 @@ function goHome() {
   margin: 0;
   letter-spacing: -0.01em;
 }
-.header-tags { display: flex; gap: 8px; }
+.header-tags { display: flex; gap: 8px; align-items: center; }
+.dark-toggle {
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.dark-toggle:hover { color: var(--text-primary); border-color: var(--brand-primary); }
 .header-tag {
   display: inline-flex; align-items: center; gap: 6px;
   padding: 4px 12px;
-  background: rgba(212, 120, 158, 0.1);
+  background: var(--surface-primary);
   border-radius: 8px;
   font-size: 12px;
   font-weight: 500;
@@ -314,6 +363,23 @@ function goHome() {
 .admin-content {
   padding: 24px;
   background: transparent;
+  overflow-x: auto;
+  min-width: 0;
+}
+
+@media (max-width: 1024px) {
+  .admin-sidebar {
+    transform: translateX(-100%);
+    transition: transform 0.25s ease;
+    box-shadow: 4px 0 24px rgba(0, 0, 0, 0.12);
+  }
+  .admin-sidebar.is-open { transform: translateX(0); }
+  .admin-main-area { margin-left: 0; min-width: 0; }
+  .mobile-menu-btn { display: flex; }
+  .admin-header { padding: 0 12px; }
+  .header-title { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .header-tags { display: none; }
+  .admin-content { padding: 12px; }
 }
 </style>
 

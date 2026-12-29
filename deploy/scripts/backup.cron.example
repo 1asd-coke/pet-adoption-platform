@@ -1,0 +1,7 @@
+# Claw Pet 生产定时备份示例（crontab -e）
+# 每天 02:30 备份数据库 + 上传目录，保留 14 天；日志写入 /var/log/claw-pet-backup.log
+# 请把 DB_PASSWORD 换成实际值，或使用只读备份账号（见 RUNBOOK）
+30 2 * * * cd /opt/claw-pet && DB_PASSWORD='CHANGE_ME' DB_USER=root DB_NAME=claw_pet BACKUP_DIR=/var/backups/claw-pet RETENTION_DAYS=14 bash deploy/scripts/backup-db.sh >> /var/log/claw-pet-backup.log 2>&1
+
+# 可选：每天 03:00 健康检查，失败时记录（可接 curl webhook 告警）
+0 3 * * * cd /opt/claw-pet && HEALTH_URL=https://clawpet.example.com/actuator/health bash deploy/scripts/healthcheck.sh >> /var/log/claw-pet-health.log 2>&1 || echo "claw-pet healthcheck failed" | logger -t claw-pet

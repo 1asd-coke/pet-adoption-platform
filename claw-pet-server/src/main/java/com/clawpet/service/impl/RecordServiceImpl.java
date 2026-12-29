@@ -1,5 +1,7 @@
 package com.clawpet.service.impl;
 
+import com.clawpet.common.BusinessException;
+
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.clawpet.entity.AdoptRecord;
@@ -11,6 +13,7 @@ import com.clawpet.mapper.FollowupRecordMapper;
 import com.clawpet.mapper.PetInfoMapper;
 import com.clawpet.mapper.UserMapper;
 import com.clawpet.service.RecordService;
+import com.clawpet.util.PageLimits;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -52,7 +55,7 @@ public class RecordServiceImpl implements RecordService {
 
     @Override
     public Page<AdoptRecord> listAll(int page, int size) {
-        Page<AdoptRecord> p = new Page<>(page, size);
+        Page<AdoptRecord> p = new Page<>(PageLimits.page(page), PageLimits.size(size));
         Page<AdoptRecord> result = adoptRecordMapper.selectPage(p,
                 new LambdaQueryWrapper<AdoptRecord>()
                         .orderByDesc(AdoptRecord::getCreatedAt));
@@ -63,7 +66,7 @@ public class RecordServiceImpl implements RecordService {
     @Override
     public AdoptRecord getById(Long id) {
         AdoptRecord record = adoptRecordMapper.selectById(id);
-        if (record == null) throw new RuntimeException("领养记录不存在");
+        if (record == null) throw BusinessException.notFound("领养记录不存在");
         enrichRecord(record);
         return record;
     }
@@ -71,6 +74,19 @@ public class RecordServiceImpl implements RecordService {
     @Override
     @Transactional
     public void addFollowup(FollowupRecord followup) {
+        if (followup == null || followup.getRecordId() == null) {
+            throw BusinessException.badRequest("领养记录ID不能为空");
+        }
+        if (followup.getContent() == null || followup.getContent().isBlank()) {
+            throw BusinessException.badRequest("回访内容不能为空");
+        }
+        AdoptRecord target = adoptRecordMapper.selectById(followup.getRecordId());
+        if (target == null) {
+            throw BusinessException.notFound("领养记录不存在");
+        }
+        if (followup.getFollowupTime() == null) {
+            followup.setFollowupTime(LocalDateTime.now());
+        }
         // 检查是否 30 天内已回访
         List<FollowupRecord> recent = followupRecordMapper.selectList(
                 new LambdaQueryWrapper<FollowupRecord>()
@@ -79,14 +95,11 @@ public class RecordServiceImpl implements RecordService {
                         .last("LIMIT 1")
         );
         if (!recent.isEmpty()) {
-            throw new RuntimeException("该领养记录 30 天内已回访，请每月回访一次");
+            throw BusinessException.conflict("该领养记录 30 天内已回访，请每月回访一次");
         }
         followupRecordMapper.insert(followup);
-        AdoptRecord record = adoptRecordMapper.selectById(followup.getRecordId());
-        if (record != null) {
-            record.setFollowupStatus("done");
-            adoptRecordMapper.updateById(record);
-        }
+        target.setFollowupStatus("done");
+        adoptRecordMapper.updateById(target);
     }
 
     @Override

@@ -1,24 +1,36 @@
 package com.clawpet.service.impl;
 
+import com.clawpet.common.BusinessException;
+
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.clawpet.entity.AdoptApplication;
+import com.clawpet.entity.AdoptRecord;
+import com.clawpet.entity.AdoptionStory;
+import com.clawpet.entity.FollowupRecord;
+import com.clawpet.entity.Notification;
 import com.clawpet.entity.PetCategory;
 import com.clawpet.entity.PetImage;
 import com.clawpet.entity.PetInfo;
+import com.clawpet.mapper.AdoptApplicationMapper;
+import com.clawpet.mapper.AdoptRecordMapper;
+import com.clawpet.mapper.AdoptionStoryMapper;
+import com.clawpet.mapper.FollowupRecordMapper;
+import com.clawpet.mapper.NotificationMapper;
 import com.clawpet.mapper.PetCategoryMapper;
-import com.clawpet.mapper.PetImageMapper;
-import com.clawpet.mapper.PetInfoMapper;
 import com.clawpet.mapper.PetCommentMapper;
 import com.clawpet.mapper.PetFavoriteMapper;
-import com.clawpet.mapper.AdoptApplicationMapper;
+import com.clawpet.mapper.PetImageMapper;
+import com.clawpet.mapper.PetInfoMapper;
 import com.clawpet.service.PetService;
+import com.clawpet.util.PageLimits;
 import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.cache.annotation.Caching;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -34,19 +46,31 @@ public class PetServiceImpl implements PetService {
     private final PetCommentMapper petCommentMapper;
     private final PetFavoriteMapper petFavoriteMapper;
     private final AdoptApplicationMapper adoptApplicationMapper;
+    private final AdoptRecordMapper adoptRecordMapper;
+    private final FollowupRecordMapper followupRecordMapper;
+    private final AdoptionStoryMapper adoptionStoryMapper;
+    private final NotificationMapper notificationMapper;
 
     public PetServiceImpl(PetInfoMapper petInfoMapper,
                           PetCategoryMapper petCategoryMapper,
                           PetImageMapper petImageMapper,
                           PetCommentMapper petCommentMapper,
                           PetFavoriteMapper petFavoriteMapper,
-                          AdoptApplicationMapper adoptApplicationMapper) {
+                          AdoptApplicationMapper adoptApplicationMapper,
+                          AdoptRecordMapper adoptRecordMapper,
+                          FollowupRecordMapper followupRecordMapper,
+                          AdoptionStoryMapper adoptionStoryMapper,
+                          NotificationMapper notificationMapper) {
         this.petInfoMapper = petInfoMapper;
         this.petCategoryMapper = petCategoryMapper;
         this.petImageMapper = petImageMapper;
         this.petCommentMapper = petCommentMapper;
         this.petFavoriteMapper = petFavoriteMapper;
         this.adoptApplicationMapper = adoptApplicationMapper;
+        this.adoptRecordMapper = adoptRecordMapper;
+        this.followupRecordMapper = followupRecordMapper;
+        this.adoptionStoryMapper = adoptionStoryMapper;
+        this.notificationMapper = notificationMapper;
     }
 
     /**
@@ -54,18 +78,28 @@ public class PetServiceImpl implements PetService {
      */
     @Override
     public Page<PetInfo> list(int page, int size, Long categoryId, String status, String keyword,
-                              String gender, String healthStatus) {
-        Page<PetInfo> p = new Page<>(page, size);
+                              String gender, String healthStatus, boolean includeDisabled) {
+        int safePage = PageLimits.page(page);
+        int safeSize = PageLimits.size(size);
+        Page<PetInfo> p = new Page<>(safePage, safeSize);
 
-        // 找出所有启用的分类 ID
-        List<Long> activeCategoryIds = petCategoryMapper.selectList(
-                new LambdaQueryWrapper<PetCategory>().eq(PetCategory::getStatus, "active")
-        ).stream().map(PetCategory::getId).collect(Collectors.toList());
+        LambdaQueryWrapper<PetInfo> wrapper = new LambdaQueryWrapper<PetInfo>();
+        if (!includeDisabled) {
+            // 找出所有启用的分类 ID
+            List<Long> activeCategoryIds = petCategoryMapper.selectList(
+                    new LambdaQueryWrapper<PetCategory>().eq(PetCategory::getStatus, "active")
+            ).stream().map(PetCategory::getId).collect(Collectors.toList());
 
-        LambdaQueryWrapper<PetInfo> wrapper = new LambdaQueryWrapper<PetInfo>()
-                // 只显示启用分类下的宠物
-                .in(activeCategoryIds.isEmpty() ? false : true, PetInfo::getCategoryId, activeCategoryIds)
-                .eq(categoryId != null, PetInfo::getCategoryId, categoryId)
+            // 没有启用分类，或指定分类未启用：前台不展示任何宠物
+            if (activeCategoryIds.isEmpty()
+                    || (categoryId != null && !activeCategoryIds.contains(categoryId))) {
+                return new Page<>(safePage, safeSize, 0);
+            }
+            // 只显示启用分类下的宠物
+            wrapper.in(PetInfo::getCategoryId, activeCategoryIds);
+        }
+
+        wrapper.eq(categoryId != null, PetInfo::getCategoryId, categoryId)
                 .eq(StringUtils.hasText(status), PetInfo::getStatus, status)
                 .eq(StringUtils.hasText(gender), PetInfo::getGender, gender)
                 .eq(StringUtils.hasText(healthStatus), PetInfo::getHealthStatus, healthStatus);
@@ -128,18 +162,18 @@ public class PetServiceImpl implements PetService {
     }
 
     /**
-     * 根据 ID 获取宠物详情（缓存），自动递增浏览量
+     * 根据 ID 获取宠物详情，并以原子 SQL 递增浏览量。
+     * 详情不再走缓存：缓存命中会跳过方法体导致不计数，且可能返回过期浏览量。
      */
     @Override
-    @Cacheable(value = "petDetail", key = "#id")
     public PetInfo getById(Long id) {
         PetInfo pet = petInfoMapper.selectById(id);
         if (pet == null) {
-            throw new RuntimeException("宠物不存在");
+            throw BusinessException.notFound("宠物不存在");
         }
 
+        petInfoMapper.incrementViewCount(id);
         pet.setViewCount(pet.getViewCount() == null ? 1 : pet.getViewCount() + 1);
-        petInfoMapper.updateById(pet);
 
         loadExtraInfo(pet);
         return pet;
@@ -152,7 +186,7 @@ public class PetServiceImpl implements PetService {
     @Transactional
     @Caching(evict = {
             @CacheEvict(value = "petList", allEntries = true),
-            @CacheEvict(value = "petDetail", allEntries = true)
+            @CacheEvict(value = {"statsHome", "statsDashboard"}, allEntries = true)
     })
     public Long create(PetInfo pet) {
         pet.setViewCount(0);
@@ -168,12 +202,12 @@ public class PetServiceImpl implements PetService {
     @Transactional
     @Caching(evict = {
             @CacheEvict(value = "petList", allEntries = true),
-            @CacheEvict(value = "petDetail", allEntries = true)
+            @CacheEvict(value = {"statsHome", "statsDashboard"}, allEntries = true)
     })
     public void update(PetInfo pet) {
         PetInfo existing = petInfoMapper.selectById(pet.getId());
         if (existing == null) {
-            throw new RuntimeException("宠物不存在");
+            throw BusinessException.notFound("宠物不存在");
         }
         petInfoMapper.updateById(pet);
         // 先删除旧的图片关联，再插入新的
@@ -204,9 +238,28 @@ public class PetServiceImpl implements PetService {
     @Transactional
     @Caching(evict = {
             @CacheEvict(value = "petList", allEntries = true),
-            @CacheEvict(value = "petDetail", allEntries = true)
+            @CacheEvict(value = {"statsHome", "statsDashboard"}, allEntries = true)
     })
     public void delete(Long id) {
+        // 先收集关联 ID，级联清理领养记录/回访/故事/通知，避免留下孤儿数据
+        List<AdoptApplication> apps = adoptApplicationMapper.selectList(
+                new LambdaQueryWrapper<AdoptApplication>().eq(AdoptApplication::getPetId, id));
+        List<AdoptRecord> records = adoptRecordMapper.selectList(
+                new LambdaQueryWrapper<AdoptRecord>().eq(AdoptRecord::getPetId, id));
+        List<Long> recordIds = records.stream().map(AdoptRecord::getId).collect(Collectors.toList());
+        List<Long> relatedIds = new ArrayList<>(apps.stream().map(AdoptApplication::getId).collect(Collectors.toList()));
+        relatedIds.addAll(recordIds);
+        if (!recordIds.isEmpty()) {
+            followupRecordMapper.delete(new LambdaQueryWrapper<FollowupRecord>()
+                    .in(FollowupRecord::getRecordId, recordIds));
+        }
+        adoptRecordMapper.delete(new LambdaQueryWrapper<AdoptRecord>().eq(AdoptRecord::getPetId, id));
+        adoptionStoryMapper.delete(new LambdaQueryWrapper<AdoptionStory>().eq(AdoptionStory::getPetId, id));
+        if (!relatedIds.isEmpty()) {
+            notificationMapper.delete(new LambdaQueryWrapper<Notification>()
+                    .in(Notification::getRelatedId, relatedIds)
+                    .ne(Notification::getType, "COMMENT_REPLY"));
+        }
         petImageMapper.deleteByPetId(id);
         petCommentMapper.deleteByPetId(id);
         petFavoriteMapper.deleteByPetId(id);
@@ -221,12 +274,12 @@ public class PetServiceImpl implements PetService {
     @Transactional
     @Caching(evict = {
             @CacheEvict(value = "petList", allEntries = true),
-            @CacheEvict(value = "petDetail", allEntries = true)
+            @CacheEvict(value = {"statsHome", "statsDashboard"}, allEntries = true)
     })
     public void updateStatus(Long id, String status) {
         PetInfo pet = petInfoMapper.selectById(id);
         if (pet == null) {
-            throw new RuntimeException("宠物不存在");
+            throw BusinessException.notFound("宠物不存在");
         }
         pet.setStatus(status);
         petInfoMapper.updateById(pet);

@@ -10,20 +10,21 @@
 /* Glass card - replaces el-card in admin pages */
 .admin-page .el-card,
 .admin-page .glass-card {
-  background: rgba(255, 255, 255, 0.55) !important;
+  background: var(--bg-card) !important;
+  background: color-mix(in srgb, var(--bg-card) 82%, transparent) !important;
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.5) !important;
+  border: 1px solid var(--border-light) !important;
   border-radius: 18px !important;
-  box-shadow: 0 6px 20px rgba(120, 90, 200, 0.06) !important;
+  box-shadow: 0 6px 20px var(--shadow-primary) !important;
 }
 
 .admin-page .el-card__header {
   background: transparent !important;
-  border-bottom: 1px dashed #e8e2ec;
+  border-bottom: 1px dashed var(--border-light);
   padding: 16px 20px;
   font-weight: 700;
-  color: #2a1f3d;
+  color: var(--text-primary);
   font-size: 15px;
 }
 
@@ -37,10 +38,11 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  background: rgba(255, 255, 255, 0.55);
+  background: var(--bg-card);
+  background: color-mix(in srgb, var(--bg-card) 82%, transparent);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.5);
+  border: 1px solid var(--border-light);
   border-radius: 16px;
   padding: 12px 16px;
   flex-wrap: wrap;
@@ -53,23 +55,23 @@
   overflow: hidden;
 }
 .admin-page .el-table th.el-table__cell {
-  background: rgba(212, 120, 158, 0.05) !important;
-  color: #2a1f3d !important;
+  background: var(--bg-secondary) !important;
+  color: var(--text-secondary) !important;
   font-weight: 600 !important;
   font-size: 13px;
-  border-bottom: 1px solid rgba(212, 120, 158, 0.15) !important;
+  border-bottom: 1px solid var(--border-light) !important;
 }
 .admin-page .el-table tr {
   background: transparent !important;
 }
 .admin-page .el-table tr td.el-table__cell {
   background: transparent !important;
-  border-bottom: 1px dashed #ece4f0 !important;
-  color: #4a4a5a;
+  border-bottom: 1px dashed var(--border-light) !important;
+  color: var(--text-secondary);
   font-size: 13px;
 }
 .admin-page .el-table tr:hover > td.el-table__cell {
-  background: rgba(212, 120, 158, 0.05) !important;
+  background: var(--surface-primary) !important;
 }
 .admin-page .el-table tr:last-child td.el-table__cell {
   border-bottom: none !important;
@@ -77,21 +79,22 @@
 
 /* Form panels */
 .admin-page .form-card {
-  background: rgba(255, 255, 255, 0.55);
+  background: var(--bg-card);
+  background: color-mix(in srgb, var(--bg-card) 82%, transparent);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.5);
+  border: 1px solid var(--border-light);
   border-radius: 18px;
   padding: 24px;
-  box-shadow: 0 6px 20px rgba(120, 90, 200, 0.06);
+  box-shadow: 0 6px 20px var(--shadow-primary);
 }
 .admin-page .form-card__title {
   font-size: 16px;
   font-weight: 700;
-  color: #2a1f3d;
+  color: var(--text-primary);
   margin: 0 0 18px;
   padding-bottom: 12px;
-  border-bottom: 1px dashed #e8e2ec;
+  border-bottom: 1px dashed var(--border-light);
   display: flex;
   align-items: center;
   gap: 8px;
@@ -107,7 +110,7 @@
 /* Tab nav inside admin pages */
 .admin-page .el-tabs__nav-wrap::after { background-color: transparent !important; }
 .admin-page .el-tabs__item {
-  color: #7c7c8a !important;
+  color: var(--text-secondary) !important;
   font-weight: 500 !important;
 }
 .admin-page .el-tabs__item.is-active {
@@ -120,19 +123,20 @@
 
 /* Page section title */
 .admin-page .page-section {
-  background: rgba(255, 255, 255, 0.55);
+  background: var(--bg-card);
+  background: color-mix(in srgb, var(--bg-card) 82%, transparent);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.5);
+  border: 1px solid var(--border-light);
   border-radius: 18px;
   padding: 20px 24px;
-  box-shadow: 0 6px 20px rgba(120, 90, 200, 0.06);
+  box-shadow: 0 6px 20px var(--shadow-primary);
   margin-bottom: 16px;
 }
 .admin-page .section-title {
   font-size: 16px;
   font-weight: 700;
-  color: #2a1f3d;
+  color: var(--text-primary);
   margin: 0 0 16px;
   display: flex;
   align-items: center;
@@ -164,10 +168,10 @@
 /* Element dialog */
 .admin-page .el-dialog {
   border-radius: 18px !important;
-  background: rgba(255, 255, 255, 0.95) !important;
+  background: var(--bg-card) !important;
   backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.5);
-  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.08) !important;
+  border: 1px solid var(--border-light);
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.12) !important;
   overflow: hidden;
 }
 .admin-page .el-dialog__header {
@@ -195,7 +199,7 @@
 }
 .admin-page .el-input__wrapper,
 .admin-page .el-textarea__inner {
-  background: rgba(255, 255, 255, 0.6) !important;
+  background: var(--bg-card) !important;
   box-shadow: 0 0 0 1px var(--border-light) inset !important;
 }
 .admin-page .el-input__inner,

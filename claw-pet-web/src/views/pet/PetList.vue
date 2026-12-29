@@ -29,6 +29,7 @@
             <button class="chip" :class="{ active: query.status === 'available' }" @click="setFilter('status', 'available')">待领养</button>
             <button class="chip" :class="{ active: query.status === 'adopting' }" @click="setFilter('status', 'adopting')">领养中</button>
             <button class="chip" :class="{ active: query.status === 'adopted' }" @click="setFilter('status', 'adopted')">已领养</button>
+            <button class="chip" :class="{ active: query.status === 'offline' }" @click="setFilter('status', 'offline')">已下架</button>
           </div>
         </div>
         <div class="filter-row">
@@ -45,6 +46,7 @@
             <button class="chip" :class="{ active: query.healthStatus === '' }" @click="setFilter('healthStatus', '')">全部</button>
             <button class="chip" :class="{ active: query.healthStatus === 'healthy' }" @click="setFilter('healthStatus', 'healthy')">健康</button>
             <button class="chip" :class="{ active: query.healthStatus === 'recovering' }" @click="setFilter('healthStatus', 'recovering')">恢复中</button>
+            <button class="chip" :class="{ active: query.healthStatus === 'sick' }" @click="setFilter('healthStatus', 'sick')">生病</button>
           </div>
         </div>
         <div class="search-row">
@@ -87,8 +89,8 @@
           <h4 class="pet-name">{{ pet.name }}</h4>
           <p class="pet-breed">{{ pet.breed || '未知品种' }}</p>
           <div class="pet-tags">
-            <span v-if="pet.age" class="pet-tag">{{ pet.age }}岁</span>
-            <span v-if="pet.weight" class="pet-tag">{{ pet.weight }}kg</span>
+            <span v-if="pet.age" class="pet-tag">{{ ageText(pet.age) }}</span>
+            <span v-if="pet.weight" class="pet-tag">{{ weightText(pet.weight) }}</span>
             <span v-if="pet.gender" class="pet-tag gender" :class="`gender-${pet.gender}`">
               {{ pet.gender === 'male' ? '♂' : '♀' }}
             </span>
@@ -116,6 +118,7 @@
 import { ref, reactive, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { listPets, listCategories } from '@/api/pet'
+import { ageText, weightText } from '@/utils/format'
 
 const route = useRoute()
 const petList = ref([])
@@ -133,7 +136,7 @@ const query = reactive({
 })
 
 function statusText(s) {
-  return { available: '待领养', adopting: '领养中', adopted: '已领养' }[s] || s
+  return { available: '待领养', adopting: '领养中', adopted: '已领养', offline: '已下架' }[s] || s || '未知'
 }
 
 function setCategory(id) {
@@ -186,9 +189,10 @@ onMounted(async () => {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: rgba(255, 255, 255, 0.5);
+  background: var(--bg-card);
+  background: color-mix(in srgb, var(--bg-card) 76%, transparent);
   backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.6);
+  border: 1px solid var(--border-light);
   border-radius: 24px;
   padding: 24px 32px;
   margin-bottom: 16px;
@@ -225,9 +229,10 @@ onMounted(async () => {
 
 /* ===== Filter Card ===== */
 .filter-card {
-  background: rgba(255, 255, 255, 0.5);
+  background: var(--bg-card);
+  background: color-mix(in srgb, var(--bg-card) 76%, transparent);
   backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.6);
+  border: 1px solid var(--border-light);
   border-radius: 24px;
   padding: 20px 24px;
   box-shadow: 0 8px 32px var(--surface-primary);
@@ -251,7 +256,7 @@ onMounted(async () => {
 .chips { display: flex; gap: 8px; flex-wrap: wrap; flex: 1; }
 .chip {
   padding: 6px 14px;
-  background: rgba(255, 255, 255, 0.7);
+  background: var(--bg-card);
   border: 0.5px solid var(--border-light);
   border-radius: 20px;
   font-size: 13px;
@@ -261,7 +266,7 @@ onMounted(async () => {
   font-family: inherit;
 }
 .chip:hover {
-  background: #f3e9f7;
+  background: var(--bg-secondary);
   color: var(--text-primary);
   border-color: var(--brand-primary);
 }
@@ -285,7 +290,7 @@ onMounted(async () => {
   position: relative;
   display: flex;
   align-items: center;
-  background: #fff;
+  background: var(--bg-card);
   border: 0.5px solid var(--border-light);
   border-radius: 12px;
   padding: 0 14px;
@@ -293,7 +298,7 @@ onMounted(async () => {
 }
 .search-input-wrap:focus-within {
   border-color: var(--brand-primary);
-  box-shadow: 0 0 0 3px rgba(212, 120, 158, 0.1);
+  box-shadow: 0 0 0 3px var(--surface-primary);
 }
 .search-icon { width: 16px; height: 16px; color: #aeaeb2; flex-shrink: 0; }
 .search-input {
@@ -331,10 +336,12 @@ onMounted(async () => {
   letter-spacing: 0.05em;
   box-shadow: 0 2px 8px var(--shadow-primary-25);
   transition: all 0.2s;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 .search-btn:hover {
   transform: translateY(-1px);
-  box-shadow: 0 6px 16px rgba(212, 120, 158, 0.35);
+  box-shadow: 0 6px 16px var(--shadow-primary-30);
 }
 
 /* ===== Grid ===== */
@@ -345,9 +352,10 @@ onMounted(async () => {
   margin-bottom: 24px;
 }
 .pet-card {
-  background: rgba(255, 255, 255, 0.6);
+  background: var(--bg-card);
+  background: color-mix(in srgb, var(--bg-card) 74%, transparent);
   backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.6);
+  border: 1px solid var(--border-light);
   border-radius: 18px;
   overflow: hidden;
   cursor: pointer;
@@ -355,12 +363,12 @@ onMounted(async () => {
   opacity: 0;
   transform: translateY(20px);
   animation: cardSlide 0.5s ease forwards;
-  box-shadow: 0 2px 8px rgba(120, 90, 200, 0.05);
+  box-shadow: 0 2px 8px var(--shadow-primary);
 }
 .pet-card:hover {
   transform: translateY(-6px);
   box-shadow: 0 16px 40px var(--shadow-primary-hover);
-  background: rgba(255, 255, 255, 0.85);
+  background: var(--bg-card);
 }
 .pet-card:hover .pet-image { transform: scale(1.08); }
 .pet-card:hover .pet-overlay { opacity: 1; }
@@ -374,7 +382,7 @@ onMounted(async () => {
   width: 100%;
   aspect-ratio: 1;
   overflow: hidden;
-  background: #f0eaf6;
+  background: var(--bg-secondary);
 }
 .pet-image {
   width: 100%; height: 100%;
@@ -384,7 +392,7 @@ onMounted(async () => {
 .pet-placeholder {
   width: 100%; height: 100%;
   display: flex; align-items: center; justify-content: center;
-  background: #f0eaf6;
+  background: var(--bg-secondary);
 }
 
 .pet-status {
@@ -396,7 +404,8 @@ onMounted(async () => {
   font-size: 11px;
   font-weight: 500;
   backdrop-filter: blur(8px);
-  background: rgba(255, 255, 255, 0.85);
+  background: var(--bg-card);
+  background: color-mix(in srgb, var(--bg-card) 88%, transparent);
 }
 .status-dot { width: 6px; height: 6px; border-radius: 50%; }
 .status-available { color: var(--brand-primary); }
@@ -405,6 +414,8 @@ onMounted(async () => {
 .status-adopting .status-dot { background: #ff9500; }
 .status-adopted { color: #34c759; }
 .status-adopted .status-dot { background: #34c759; }
+.status-offline { color: var(--text-secondary); }
+.status-offline .status-dot { background: var(--text-tertiary); }
 
 .pet-overlay {
   position: absolute;
@@ -454,7 +465,7 @@ onMounted(async () => {
 }
 .pet-tag.gender { font-size: 13px; padding: 0 4px; background: transparent; }
 .pet-tag.gender-male { color: #378add; }
-.pet-tag.gender-female { color: #ff5e8a; }
+.pet-tag.gender-female { color: var(--brand-primary); }
 
 .empty-tip { padding: 60px 0; }
 
@@ -469,8 +480,12 @@ onMounted(async () => {
   to { opacity: 1; transform: translateY(0); }
 }
 
-@media (max-width: 600px) {
-  .page-hero { flex-direction: column; gap: 12px; text-align: center; }
+@media (max-width: 768px) {
+  .pet-list-page { padding: 12px 12px 40px; }
+  .page-hero { flex-direction: column; gap: 12px; text-align: center; padding: 20px; }
+  .filter-card { padding: 16px; }
+  .search-row { gap: 8px; }
+  .search-btn { padding: 0 16px; }
   .pet-grid { grid-template-columns: repeat(2, 1fr); gap: 12px; }
 }
 </style>

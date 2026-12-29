@@ -2,6 +2,8 @@ package com.clawpet.config;
 
 import com.clawpet.util.UploadPathResolver;
 import jakarta.annotation.PostConstruct;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
@@ -15,6 +17,8 @@ import java.nio.file.Path;
 @Configuration
 public class WebMvcConfig implements WebMvcConfigurer {
 
+    private static final Logger log = LoggerFactory.getLogger(WebMvcConfig.class);
+
     @Value("${upload.path:./upload}")
     private String uploadPath;
 
@@ -26,7 +30,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
     @PostConstruct
     public void init() {
         absoluteUploadPath = UploadPathResolver.resolveAndCreate(uploadPath);
-        System.out.println("静态资源目录: " + absoluteUploadPath);
+        log.info("静态资源目录: {}", absoluteUploadPath);
     }
 
     @Override

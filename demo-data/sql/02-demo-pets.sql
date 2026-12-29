@@ -7,7 +7,7 @@
 SET NAMES utf8mb4;
 
 -- 宠物分类
-INSERT INTO pet_category (id, name) VALUES
+INSERT IGNORE INTO pet_category (id, name) VALUES
 (1, '猫咪'),
 (2, '狗狗'),
 (3, '兔子'),
@@ -15,7 +15,7 @@ INSERT INTO pet_category (id, name) VALUES
 (5, '其他');
 
 -- 宠物信息 (15 只, 全部待领养)
-INSERT INTO pet_info (id, name, category_id, breed, age, gender, weight, health_status, vaccine_status, description, status) VALUES
+INSERT IGNORE INTO pet_info (id, name, category_id, breed, age, gender, weight, health_status, vaccine_status, description, status) VALUES
 (1, '奶糖', 1, '布偶猫', '2岁', 'female', '4.8kg', 'healthy', 'vaccinated', '蓝眼睛仙女猫，性格温柔粘人。已绝育疫苗。', 'available'),
 (2, '年糕', 1, '橘猫', '8个月', 'male', '4.2kg', 'healthy', 'vaccinating', '活力小橘猫，会用猫砂不挑食。正在打疫苗。', 'available'),
 (3, '雪宝', 1, '英短银渐层', '1岁', 'female', '3.6kg', 'healthy', 'vaccinated', '银白色小公主，害羞粘人。已绝育疫苗。', 'available'),
@@ -37,7 +37,7 @@ INSERT INTO pet_info (id, name, category_id, breed, age, gender, weight, health_
 --    首次部署：把 demo-data/images/pet/*.jpg 全部拷到 claw-pet-server/upload/pet/ 即可
 --    （详见 demo-data/README.md；用 start.bat / scripts/start.sh 启动会自动拷）
 --    路径必须带前导斜杠，前端是当绝对路径用的
-INSERT INTO pet_image (pet_id, url, is_cover, sort) VALUES
+INSERT IGNORE INTO pet_image (pet_id, url, is_cover, sort) VALUES
 (1,  '/profile/pet/demo-01.jpg', 1, 0),
 (2,  '/profile/pet/demo-02.jpg', 1, 0),
 (3,  '/profile/pet/demo-03.jpg', 1, 0),

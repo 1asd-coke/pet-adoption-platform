@@ -1,0 +1,151 @@
+/* ========================================
+   Claw Pet — 深色模式覆盖（Phase 5 选做）
+   主题工具会在 html 上写内联变量，因此这里使用 !important 覆盖
+   ======================================== */
+html.dark {
+  color-scheme: dark;
+  --brand-primary: #e8e8ea !important;
+  --brand-primary-hover: #ffffff !important;
+  --brand-primary-active: #cfcfd4 !important;
+  --brand-primary-light: #26272b !important;
+  --accent-gold: #8f9098 !important;
+  --accent-gold-light: #2a2b30 !important;
+
+  --bg-page: #131416 !important;
+  --bg-card: #1d1e22 !important;
+  --bg-secondary: #25262b !important;
+  --bg-tertiary: #2d2e34 !important;
+  --text-primary: #f2f2f4 !important;
+  --text-secondary: #b4b5bd !important;
+  --text-tertiary: #85868f !important;
+  --border-color: #3a3b42 !important;
+  --border-light: #303138 !important;
+
+  --surface-primary: rgba(255, 255, 255, 0.08) !important;
+  --surface-primary-strong: rgba(255, 255, 255, 0.15) !important;
+  --shadow-primary: rgba(0, 0, 0, 0.45) !important;
+  --shadow-primary-hover: rgba(0, 0, 0, 0.5) !important;
+  --shadow-primary-20: rgba(0, 0, 0, 0.5) !important;
+  --shadow-primary-25: rgba(0, 0, 0, 0.55) !important;
+  --shadow-primary-30: rgba(0, 0, 0, 0.6) !important;
+  --shadow-primary-40: rgba(0, 0, 0, 0.65) !important;
+  --shadow-primary-50: rgba(0, 0, 0, 0.7) !important;
+  --shadow-primary-08: rgba(0, 0, 0, 0.35) !important;
+
+  --el-bg-color: #1d1e22 !important;
+  --el-bg-color-page: #131416 !important;
+  --el-bg-color-overlay: #25262b !important;
+  --el-text-color-primary: #f2f2f4 !important;
+  --el-text-color-regular: #e2e2e6 !important;
+  --el-text-color-secondary: #b4b5bd !important;
+  --el-text-color-placeholder: #7f8089 !important;
+  --el-border-color: #3a3b42 !important;
+  --el-border-color-light: #303138 !important;
+  --el-border-color-lighter: #292a30 !important;
+  --el-fill-color: #25262b !important;
+  --el-fill-color-light: #1f2024 !important;
+  --el-fill-color-lighter: #1a1b1f !important;
+  --el-color-primary: #e8e8ea !important;
+  --el-color-primary-dark-2: #cfcfd4 !important;
+  --el-color-primary-light-3: #b9b9c0 !important;
+  --el-color-primary-light-5: #6c6d75 !important;
+  --el-color-primary-light-7: #3f4047 !important;
+  --el-color-primary-light-8: #34353b !important;
+  --el-color-primary-light-9: #2a2b30 !important;
+  --el-color-primary-light-10: #25262b !important;
+  --el-button-bg-color: #e8e8ea !important;
+  --el-button-border-color: #e8e8ea !important;
+  --el-button-text-color: #1a1a1c !important;
+  --el-button-hover-bg-color: #ffffff !important;
+  --el-button-hover-border-color: #ffffff !important;
+  --el-button-hover-text-color: #1a1a1c !important;
+}
+
+html.dark body {
+  background: linear-gradient(135deg, #131416 0%, #1a1b1f 50%, #131416 100%) !important;
+  color: var(--text-primary);
+}
+
+/* 浅色玻璃卡片在深色下的替代表面 */
+html.dark .theme-card,
+html.dark .dev-card,
+html.dark .theme-panel,
+html.dark .theme-item,
+html.dark .info-card,
+html.dark .fact,
+html.dark .about-section,
+html.dark .gallery-main,
+html.dark .page-hero,
+html.dark .my-pet-card,
+html.dark .my-pet-card:hover,
+html.dark .app-card,
+html.dark .app-card:hover,
+html.dark .plan-card,
+html.dark .empty-state,
+html.dark .fav-status,
+html.dark .guide-card,
+html.dark .story-card,
+html.dark .story-card:hover,
+html.dark .editor-card,
+html.dark .page-header,
+html.dark .detail-card,
+html.dark .tip-card,
+html.dark .tip-card:hover,
+html.dark .hero-icon,
+html.dark .stat-item,
+html.dark .filter-chip,
+html.dark .filter-chip:hover,
+html.dark .rule-card,
+html.dark .rule-card:hover,
+html.dark .app-item,
+html.dark .visual-tips,
+html.dark .security-toggle,
+html.dark .tab-item,
+html.dark .admin-user:hover,
+html.dark .sidebar-footer,
+html.dark .sidebar-header:hover {
+  background: rgba(29, 30, 34, 0.82) !important;
+  border-color: var(--border-light) !important;
+  color: var(--text-primary);
+}
+
+html.dark .el-dialog,
+html.dark .el-message-box,
+html.dark .el-drawer,
+html.dark .el-popper,
+html.dark .el-select-dropdown,
+html.dark .el-picker-panel {
+  background: #1d1e22 !important;
+  border-color: var(--border-light) !important;
+}
+
+html.dark .el-menu,
+html.dark .front-navbar,
+html.dark .admin-header,
+html.dark .admin-sidebar,
+html.dark .front-footer {
+  background: rgba(24, 25, 29, 0.92) !important;
+  border-color: var(--border-light) !important;
+}
+
+html.dark .el-table,
+html.dark .el-table tr,
+html.dark .el-table th.el-table__cell {
+  background: transparent !important;
+  color: var(--text-primary);
+}
+
+html.dark .el-input__wrapper,
+html.dark .el-textarea__inner,
+html.dark .el-select__wrapper {
+  background: #222328 !important;
+  box-shadow: 0 0 0 1px var(--border-color) inset !important;
+}
+
+html.dark .el-button--primary {
+  color: #1a1a1c !important;
+}
+
+html.dark .el-tag {
+  border-color: transparent;
+}

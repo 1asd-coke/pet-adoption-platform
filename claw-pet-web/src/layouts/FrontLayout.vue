@@ -1,20 +1,21 @@
 <template>
-  <!-- 鼠标发光映射 -->
-  <MouseGlow />
   <!-- 前台布局容器：导航栏 + 路由视口 + 页脚 -->
   <el-container class="front-layout">
-    <el-affix :offset="0">
+    <el-affix :offset="0" class="front-affix">
       <el-menu mode="horizontal" :ellipsis="false" :show-timeout="100" :hide-timeout="200" :default-active="activeMenu" class="front-navbar">
         <!-- Logo / 品牌标识 -->
         <el-menu-item index="logo" class="logo-item" @click="goHome">
           <span class="logo-text">Claw Pet</span>
         </el-menu-item>
+        <button class="mobile-menu-btn" type="button" aria-label="打开导航菜单" @click="mobileMenuOpen = true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
         <div class="flex-grow" />
-        <el-menu-item index="home" @click="$router.push('/home')">
+        <el-menu-item index="home" class="desktop-only" @click="$router.push('/home')">
           <el-icon><HomeFilled /></el-icon>首页
         </el-menu-item>
         <!-- 宠物分类导航 - 动态加载所有活跃分类 -->
-        <el-sub-menu index="pet" :class="{ 'route-active': activeMenu === 'pet' }">
+        <el-sub-menu index="pet" class="desktop-only" :class="{ 'route-active': activeMenu === 'pet' }">
           <template #title>
             <span class="nav-title-clickable" @click.stop="$router.push('/pet')">
               <el-icon><Goods /></el-icon>宠物列表
@@ -33,7 +34,7 @@
             {{ cat.icon }} {{ cat.name }}
           </el-menu-item>
         </el-sub-menu>
-        <el-sub-menu index="learn" :class="{ 'route-active': activeMenu === 'learn' }">
+        <el-sub-menu index="learn" class="desktop-only" :class="{ 'route-active': activeMenu === 'learn' }">
           <template #title>
             <span class="nav-title-clickable" @click.stop="$router.push('/guide')">
               <el-icon><Reading /></el-icon>关于领养
@@ -47,13 +48,17 @@
             <el-icon><Tickets /></el-icon>小常识
           </el-menu-item>
         </el-sub-menu>
-        <el-menu-item index="story" @click="$router.push('/adoption-stories')">
+        <el-menu-item index="story" class="desktop-only" @click="$router.push('/adoption-stories')">
           <el-icon><PictureFilled /></el-icon>领养故事
         </el-menu-item>
+        <el-menu-item index="dark" class="desktop-only" @click="toggleDark">
+          <el-icon><Moon v-if="!isDark" /><Sunny v-else /></el-icon>{{ isDark ? '浅色模式' : '深色模式' }}
+        </el-menu-item>
         <!-- 联系收容所 -->
-        <el-sub-menu index="shelter" :class="{ 'route-active': activeMenu === 'shelter' }">
+        <el-sub-menu index="shelter" class="desktop-only" :class="{ 'route-active': activeMenu === 'shelter' }">
           <template #title>
             <el-icon><Location /></el-icon>联系收容所
+            <el-icon class="el-sub-menu__icon-arrow"><ArrowDown /></el-icon>
           </template>
           <div class="shelter-dropdown" @click.stop>
             <div class="sd-name">{{ shelter?.name || '收容所信息' }}</div>
@@ -116,6 +121,43 @@
       </el-menu>
     </el-affix>
 
+    <!-- 移动端导航抽屉 -->
+    <el-drawer v-model="mobileMenuOpen" direction="ltr" size="280px" title="Claw Pet" class="mobile-nav-drawer">
+      <nav class="mobile-nav">
+        <button class="mobile-nav-item" @click="goMobile('/home')">首页</button>
+        <div class="mobile-nav-group">宠物列表</div>
+        <button class="mobile-nav-item sub" @click="goMobile('/pet')">全部宠物</button>
+        <button v-for="cat in categories" :key="cat.id" class="mobile-nav-item sub" @click="goMobile(`/pet?categoryId=${cat.id}`)">
+          {{ cat.icon }} {{ cat.name }}
+        </button>
+        <div class="mobile-nav-group">关于领养</div>
+        <button class="mobile-nav-item sub" @click="goMobile('/guide')">领养须知</button>
+        <button class="mobile-nav-item sub" @click="goMobile('/tip')">小常识</button>
+        <button class="mobile-nav-item" @click="goMobile('/adoption-stories')">领养故事</button>
+        <div v-if="shelter" class="mobile-shelter">
+          <div class="sd-name">{{ shelter.name || '收容所信息' }}</div>
+          <div class="sd-item">{{ shelter.address || '暂无地址' }}</div>
+          <div class="sd-item">{{ shelter.phone || '暂无电话' }}</div>
+          <div v-if="shelter.workHours" class="sd-item">{{ shelter.workHours }}</div>
+        </div>
+        <div class="mobile-nav-divider"></div>
+        <template v-if="userStore.isLoggedIn">
+          <button v-if="!userStore.isAdmin" class="mobile-nav-item" @click="goMobile('/adopt')">我的申请</button>
+          <button class="mobile-nav-item" @click="goMobile('/favorite')">我的收藏</button>
+          <button class="mobile-nav-item" @click="goMobile('/message?tab=my')">我的评论</button>
+          <button class="mobile-nav-item" @click="goMobile('/profile')">个人中心</button>
+          <button v-if="userStore.isAdmin" class="mobile-nav-item" @click="goMobile('/admin/dashboard')">管理后台</button>
+          <button class="mobile-nav-item" @click="mobileMenuOpen = false; showThemeSwitcher()">主题切换</button>
+          <button class="mobile-nav-item" @click="mobileMenuOpen = false; toggleDark()">{{ isDark ? '浅色模式' : '深色模式' }}</button>
+          <button class="mobile-nav-item danger" @click="mobileMenuOpen = false; handleLogout()">退出登录</button>
+        </template>
+        <template v-else>
+          <button class="mobile-nav-item" @click="goMobile('/login')">登录</button>
+          <button class="mobile-nav-item" @click="goMobile('/register')">注册</button>
+        </template>
+      </nav>
+    </el-drawer>
+
     <!-- 页面主体 - 带路由切换动画 -->
     <el-main class="front-main">
       <router-view v-slot="{ Component }">
@@ -130,6 +172,11 @@
       <div class="footer-content">
         <div class="footer-brand">Claw Pet</div>
         <p class="footer-text">用爱给毛孩子一个家 · 宠物领养平台</p>
+        <p class="footer-links">
+          <router-link to="/terms">用户协议</router-link>
+          <span>·</span>
+          <router-link to="/privacy">隐私政策</router-link>
+        </p>
       </div>
     </el-footer>
   </el-container>
@@ -144,19 +191,28 @@ import { useUserStore } from '@/stores/user'
 import { getShelter } from '@/api/shelter'
 import { listCategories } from '@/api/pet'
 import ThemeSwitcher from '@/components/ThemeSwitcher.vue'
+import { toggleDarkMode, getSavedDarkMode } from '@/utils/dark'
 
 // 主题切换弹窗引用
 const themeSwitcherRef = ref(null)
+const isDark = ref(document.documentElement.classList.contains('dark') || getSavedDarkMode())
+function toggleDark() {
+  isDark.value = toggleDarkMode()
+}
 /** 打开主题选择弹窗 */
 function showThemeSwitcher() {
   themeSwitcherRef.value?.show()
 }
 import NotificationBell from '@/components/NotificationBell.vue'
-import MouseGlow from '@/components/MouseGlow.vue'
 
 const router = useRouter()
 const route = useRoute()
 const userStore = useUserStore()
+const mobileMenuOpen = ref(false)
+function goMobile(path) {
+  mobileMenuOpen.value = false
+  router.push(path)
+}
 // 收容所信息和分类列表（用于导航栏展示）
 const shelter = ref(null)
 const categories = ref([])
@@ -177,6 +233,7 @@ onMounted(async () => {
 /** 退出登录：清除用户状态并跳转首页 */
 function handleLogout() {
   userStore.logout()
+  mobileMenuOpen.value = false
   router.push('/home')
 }
 
@@ -184,20 +241,17 @@ function handleLogout() {
 const activeMenu = computed(() => {
   const p = route.path
   if (p === '/home') return 'home'
-  if (p === '/pet' || p.startsWith('/pet?')) return 'pet'
-  if (p === '/guide' || p.startsWith('/tip') || p === '/guide') return 'learn'
+  if (p === '/pet') return 'pet'
+  if (p === '/guide' || p === '/tip' || p.startsWith('/tip/')) return 'learn'
   if (p === '/adoption-stories' || p.startsWith('/story')) return 'story'
   if (p === '/shelter' || p.startsWith('/shelter')) return 'shelter'
   return ''
 })
 
-/** 回到首页：已在首页则强制刷新，否则导航后刷新 */
+/** 回到首页：只做路由跳转，避免整页刷新 */
 function goHome() {
-  if (route.path === '/home') {
-    location.reload()
-  } else {
-    router.push('/home').then(() => location.reload())
-  }
+  mobileMenuOpen.value = false
+  router.push('/home')
 }
 </script>
 
@@ -208,16 +262,65 @@ function goHome() {
   flex-direction: column;
 }
 
+.front-affix { width: 100%; }
 .front-navbar {
   padding: 0 24px;
-  background: rgba(255, 255, 255, 0.92);
+  background: var(--bg-card);
+  background: color-mix(in srgb, var(--bg-card) 92%, transparent);
   backdrop-filter: saturate(180%) blur(20px);
   -webkit-backdrop-filter: saturate(180%) blur(20px);
   height: 52px;
   display: flex;
   align-items: center;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.15);
+  border-bottom: 1px solid var(--border-light);
   gap: 2px;
+  width: 100%;
+}
+.mobile-menu-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  margin-left: 6px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.mobile-menu-btn:hover { background: var(--bg-secondary); }
+.mobile-nav { display: flex; flex-direction: column; gap: 4px; }
+.mobile-nav-item {
+  text-align: left;
+  border: none;
+  background: transparent;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 14px;
+  color: var(--text-primary);
+  cursor: pointer;
+  font-family: inherit;
+}
+.mobile-nav-item:hover { background: var(--bg-secondary); }
+.mobile-nav-item.sub { padding-left: 24px; color: var(--text-secondary); }
+.mobile-nav-item.danger { color: var(--color-danger); }
+.mobile-nav-group {
+  margin: 10px 12px 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-tertiary);
+  letter-spacing: 0.05em;
+}
+.mobile-nav-divider { height: 1px; background: var(--border-light); margin: 10px 4px; }
+.mobile-shelter {
+  margin: 8px 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg-secondary);
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.7;
 }
 .nav-right {
   display: flex;
@@ -251,7 +354,7 @@ function goHome() {
 .logo-text {
   font-size: 18px;
   font-weight: 700;
-  color: #1d1d1f;
+  color: var(--text-primary);
   letter-spacing: -0.02em;
 }
 
@@ -273,24 +376,24 @@ function goHome() {
   min-width: 260px;
   line-height: 2;
   font-size: 13px;
-  color: #1d1d1f;
+  color: var(--text-primary);
   cursor: default;
 }
 
 .sd-name {
   font-size: 15px;
   font-weight: 600;
-  color: #1d1d1f;
+  color: var(--text-primary);
   margin-bottom: 6px;
   padding-bottom: 6px;
-  border-bottom: 0.5px solid #e5e5ea;
+  border-bottom: 0.5px solid var(--border-light);
 }
 
 .sd-item {
   display: flex;
   align-items: center;
   gap: 6px;
-  color: #86868b;
+  color: var(--text-secondary);
   font-size: 13px;
 }
 
@@ -302,7 +405,8 @@ function goHome() {
 }
 
 .front-footer {
-  background: rgba(255, 255, 255, 0.7);
+  background: var(--bg-card);
+  background: color-mix(in srgb, var(--bg-card) 72%, transparent);
   backdrop-filter: saturate(180%) blur(16px);
   -webkit-backdrop-filter: saturate(180%) blur(16px);
   border-top: 1px solid var(--border-light);
@@ -329,15 +433,13 @@ function goHome() {
   letter-spacing: 0.05em;
 }
 
+.footer-links { font-size: 12px; color: var(--text-tertiary); margin: 6px 0 0; display: flex; gap: 8px; justify-content: center; }
+.footer-links a { color: var(--text-secondary); text-decoration: none; }
+.footer-links a:hover { color: var(--brand-primary); }
 .footer-text {
   margin: 0;
   font-size: 12px;
   color: var(--text-secondary);
-}
-
-.footer-text {
-  margin: 0;
-  font-size: 12px;
 }
 
 .fade-enter-active,
@@ -347,5 +449,21 @@ function goHome() {
 .fade-enter-from,
 .fade-leave-to {
   opacity: 0;
+}
+
+@media (max-width: 768px) {
+  .front-navbar { padding: 0 10px; }
+  .desktop-only { display: none !important; }
+  .mobile-menu-btn { display: flex; }
+  .logo-text { font-size: 16px; }
+  .username-text, .role-tag { display: none; }
+  .nav-right { margin-left: 4px; padding-left: 4px; border-left: none; }
+  .front-navbar :deep(.el-menu-item),
+  .front-navbar :deep(.el-sub-menu__title) {
+    min-width: 0 !important;
+    padding: 0 10px !important;
+    margin: 0 !important;
+  }
+  .front-navbar :deep(.logo-item) { padding: 0 4px !important; }
 }
 </style>

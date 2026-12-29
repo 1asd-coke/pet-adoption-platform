@@ -5,7 +5,7 @@ import com.clawpet.entity.PetInfo;
 
 public interface PetService {
     Page<PetInfo> list(int page, int size, Long categoryId, String status, String keyword,
-                       String gender, String healthStatus);
+                       String gender, String healthStatus, boolean includeDisabled);
     PetInfo getById(Long id);
     Long create(PetInfo pet);
     void update(PetInfo pet);

@@ -1,0 +1,172 @@
+name: CI
+
+on:
+  push:
+    branches: [ master, main ]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (Java 17)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Verify (Checkstyle + unit + MockMvc + Testcontainers + JaCoCo >= 70%)
+        working-directory: claw-pet-server
+        run: mvn -B -ntp verify
+      - name: Upload JaCoCo report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-jacoco
+          path: claw-pet-server/target/site/jacoco
+          if-no-files-found: ignore
+
+  frontend:
+    name: Frontend (Node 24)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: claw-pet-web/package-lock.json
+      - name: Install dependencies
+        working-directory: claw-pet-web
+        run: npm ci
+      - name: Lint
+        working-directory: claw-pet-web
+        run: npm run lint
+      - name: Unit tests + coverage (>= 70%)
+        working-directory: claw-pet-web
+        run: npm run test:coverage
+      - name: Build
+        working-directory: claw-pet-web
+        run: npm run build
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-coverage
+          path: claw-pet-web/coverage
+          if-no-files-found: ignore
+
+  e2e:
+    name: E2E (Playwright smoke)
+    runs-on: ubuntu-latest
+    needs: [ backend, frontend ]
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ci_root_password
+          MYSQL_DATABASE: claw_pet_e2e
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pci_root_password --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Build backend jar
+        working-directory: claw-pet-server
+        run: mvn -B -ntp -DskipTests package
+      - name: Start backend (Flyway builds empty DB + demo seed)
+        working-directory: claw-pet-server
+        env:
+          DB_URL: jdbc:mysql://127.0.0.1:3306/claw_pet_e2e?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+          DB_USERNAME: root
+          DB_PASSWORD: ci_root_password
+          REDIS_HOST: 127.0.0.1
+          REDIS_PORT: '6379'
+          JWT_SECRET: ci_e2e_jwt_secret_at_least_32_bytes_long_123456
+          SERVER_PORT: '8081'
+        run: |
+          nohup java -Xms256m -Xmx512m -jar target/claw-pet-1.0.0.jar > /tmp/backend.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -sf http://127.0.0.1:8081/actuator/health; then echo; break; fi
+            sleep 2
+          done
+          curl -sf http://127.0.0.1:8081/actuator/health
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: claw-pet-web/package-lock.json
+      - name: Install dependencies
+        working-directory: claw-pet-web
+        run: npm ci
+      - name: Install Playwright Chromium
+        working-directory: claw-pet-web
+        run: npx playwright install --with-deps chromium
+      - name: Start frontend dev server
+        working-directory: claw-pet-web
+        run: |
+          nohup npm run dev -- --host 127.0.0.1 --port 3001 > /tmp/frontend.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:3001/ > /dev/null; then break; fi
+            sleep 1
+          done
+      - name: Run Playwright smoke tests
+        working-directory: claw-pet-web
+        env:
+          E2E_BASE_URL: http://127.0.0.1:3001
+        run: npm run test:e2e
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: claw-pet-web/playwright-report
+          if-no-files-found: ignore
+
+  deploy-config:
+    name: Deploy config validation (compose + nginx)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare dummy env and self-signed certs
+        run: |
+          cp deploy/.env.prod.example deploy/.env.prod
+          bash deploy/nginx/generate-self-signed.sh deploy/nginx/certs clawpet.example.com
+      - name: Validate production compose
+        run: docker compose --env-file deploy/.env.prod -f deploy/docker-compose.prod.yml config -q
+      - name: Validate nginx config
+        run: |
+          docker run --rm \
+            -v "$PWD/deploy/nginx/nginx.conf:/etc/nginx/nginx.conf:ro" \
+            -v "$PWD/deploy/nginx/certs:/etc/nginx/certs:ro" \
+            nginx:1.27-alpine nginx -t
+      - name: Validate monitoring configs
+        run: |
+          python3 -c "import yaml, glob, json; [yaml.safe_load(open(p, encoding='utf-8')) for p in glob.glob('deploy/monitoring/**/*.yml', recursive=True)]; [json.load(open(p, encoding='utf-8')) for p in glob.glob('deploy/monitoring/**/*.json', recursive=True)]; print('monitoring configs OK')"
+          docker run --rm -v "$PWD/deploy/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro" \
+            -v "$PWD/deploy/monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro" \
+            --entrypoint promtool prom/prometheus:v2.55.1 check config /etc/prometheus/prometheus.yml

@@ -5,6 +5,7 @@ import com.clawpet.entity.PetInfo;
 import com.clawpet.service.CategoryService;
 import com.clawpet.service.PetService;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
@@ -34,8 +35,13 @@ public class PetController {
             @RequestParam(required = false) String status,
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String gender,
-            @RequestParam(required = false) String healthStatus) {
-        Page<PetInfo> result = petService.list(page, size, categoryId, status, keyword, gender, healthStatus);
+            @RequestParam(required = false) String healthStatus,
+            @RequestParam(defaultValue = "false") boolean includeDisabled,
+            Authentication authentication) {
+        boolean isAdmin = authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+        Page<PetInfo> result = petService.list(page, size, categoryId, status, keyword, gender, healthStatus,
+                includeDisabled && isAdmin);
         return Result.success(result);
     }
 
@@ -49,9 +55,10 @@ public class PetController {
     }
 
     /**
-     * 新增宠物
+     * 新增宠物（仅管理员）
      */
     @PostMapping
+    @PreAuthorize("hasRole('ADMIN')")
     public Result<Long> create(Authentication authentication, @RequestBody PetInfo pet) {
         if (authentication != null) {
             pet.setPublishUserId((Long) authentication.getPrincipal());
@@ -61,18 +68,20 @@ public class PetController {
     }
 
     /**
-     * 更新宠物信息
+     * 更新宠物信息（仅管理员）
      */
     @PutMapping
+    @PreAuthorize("hasRole('ADMIN')")
     public Result<Void> update(@RequestBody PetInfo pet) {
         petService.update(pet);
         return Result.success("更新成功", null);
     }
 
     /**
-     * 删除宠物
+     * 删除宠物（仅管理员）
      */
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public Result<Void> delete(@PathVariable Long id) {
         petService.delete(id);
         return Result.success("删除成功", null);

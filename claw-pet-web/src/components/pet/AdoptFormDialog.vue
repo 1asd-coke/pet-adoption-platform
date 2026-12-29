@@ -1,5 +1,5 @@
 <template>
-  <el-dialog :model-value="visible" width="640px" :show-close="false" align-center custom-class="adopt-dialog" @update:model-value="$emit('update:visible', $event)">
+  <el-dialog :model-value="visible" width="min(640px, calc(100vw - 24px))" :show-close="false" align-center custom-class="adopt-dialog" @update:model-value="$emit('update:visible', $event)">
     <template #header>
       <div class="adopt-header">
         <div class="adopt-header-left">
@@ -28,7 +28,7 @@
       <el-form :model="form" :rules="rules" ref="formRef" label-position="top" class="adopt-form">
         <el-form-item label="联系电话" prop="phone">
           <el-input v-model="form.phone" placeholder="请输入手机号" size="large" clearable>
-            <template #prefix><span class="input-icon">📱</span></template>
+            <template #prefix><el-icon><Phone /></el-icon></template>
           </el-input>
         </el-form-item>
         <el-form-item label="联系地址" prop="address">
@@ -242,5 +242,31 @@ defineExpose({ resetForm })
 }
 .adopt-submit:disabled {
   opacity: 0.5;
+}
+
+@media (max-width: 768px) {
+  .adopt-body {
+    flex-direction: column;
+    gap: 14px;
+    padding: 14px 0;
+  }
+  .adopt-pet-card {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    text-align: left;
+  }
+  .adopt-pet-img {
+    width: 64px;
+    height: 64px;
+    margin-bottom: 0;
+    flex-shrink: 0;
+  }
+  .adopt-pet-name { margin-bottom: 2px; }
+  .adopt-header { padding: 16px 18px 12px; }
+  .adopt-body { padding: 14px 0; }
+  .adopt-footer { padding: 12px 18px 16px; }
 }
 </style>

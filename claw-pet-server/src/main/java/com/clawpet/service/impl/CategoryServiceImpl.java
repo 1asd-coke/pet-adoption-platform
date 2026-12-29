@@ -1,10 +1,15 @@
 package com.clawpet.service.impl;
 
+import com.clawpet.common.BusinessException;
+
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.clawpet.entity.PetCategory;
+import com.clawpet.entity.PetInfo;
 import com.clawpet.mapper.PetCategoryMapper;
+import com.clawpet.mapper.PetInfoMapper;
 import com.clawpet.service.CategoryService;
 import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,9 +23,11 @@ import java.util.List;
 public class CategoryServiceImpl implements CategoryService {
 
     private final PetCategoryMapper categoryMapper;
+    private final PetInfoMapper petInfoMapper;
 
-    public CategoryServiceImpl(PetCategoryMapper categoryMapper) {
+    public CategoryServiceImpl(PetCategoryMapper categoryMapper, PetInfoMapper petInfoMapper) {
         this.categoryMapper = categoryMapper;
+        this.petInfoMapper = petInfoMapper;
     }
 
     /**
@@ -42,7 +49,7 @@ public class CategoryServiceImpl implements CategoryService {
     public PetCategory getById(Long id) {
         PetCategory category = categoryMapper.selectById(id);
         if (category == null) {
-            throw new RuntimeException("分类不存在");
+            throw BusinessException.notFound("分类不存在");
         }
         return category;
     }
@@ -52,7 +59,10 @@ public class CategoryServiceImpl implements CategoryService {
      */
     @Override
     @Transactional
-    @CacheEvict(value = "categoryList", allEntries = true)
+    @Caching(evict = {
+            @CacheEvict(value = "categoryList", allEntries = true),
+            @CacheEvict(value = "statsDashboard", allEntries = true)
+    })
     public Long create(PetCategory category) {
         categoryMapper.insert(category);
         return category.getId();
@@ -63,11 +73,14 @@ public class CategoryServiceImpl implements CategoryService {
      */
     @Override
     @Transactional
-    @CacheEvict(value = "categoryList", allEntries = true)
+    @Caching(evict = {
+            @CacheEvict(value = "categoryList", allEntries = true),
+            @CacheEvict(value = "statsDashboard", allEntries = true)
+    })
     public void update(PetCategory category) {
         PetCategory existing = categoryMapper.selectById(category.getId());
         if (existing == null) {
-            throw new RuntimeException("分类不存在");
+            throw BusinessException.notFound("分类不存在");
         }
         categoryMapper.updateById(category);
     }
@@ -77,8 +90,20 @@ public class CategoryServiceImpl implements CategoryService {
      */
     @Override
     @Transactional
-    @CacheEvict(value = "categoryList", allEntries = true)
+    @Caching(evict = {
+            @CacheEvict(value = "categoryList", allEntries = true),
+            @CacheEvict(value = "statsDashboard", allEntries = true)
+    })
     public void delete(Long id) {
+        PetCategory existing = categoryMapper.selectById(id);
+        if (existing == null) {
+            throw BusinessException.notFound("分类不存在");
+        }
+        Long petCount = petInfoMapper.selectCount(
+                new LambdaQueryWrapper<PetInfo>().eq(PetInfo::getCategoryId, id));
+        if (petCount != null && petCount > 0) {
+            throw BusinessException.conflict("该分类下还有 " + petCount + " 只宠物，请先迁移后再删除");
+        }
         categoryMapper.deleteById(id);
     }
 }

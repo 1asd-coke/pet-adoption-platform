@@ -8,7 +8,7 @@ public interface CommentService {
     Page<PetComment> listByUser(int page, int size, Long userId);
     Page<PetComment> listRepliedToUser(int page, int size, Long userId);
     Long add(PetComment comment);
-    void update(PetComment comment);
-    void delete(Long id);
+    void update(Long id, PetComment comment, Long userId, boolean isAdmin);
+    void delete(Long id, Long userId, boolean isAdmin);
     void deleteByUserId(Long userId);
 }

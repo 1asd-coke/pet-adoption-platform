@@ -3,6 +3,7 @@ package com.clawpet.controller;
 import com.clawpet.common.Result;
 import com.clawpet.entity.PetCategory;
 import com.clawpet.service.CategoryService;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -32,23 +33,26 @@ public class CategoryController {
         return Result.success(categoryService.getById(id));
     }
 
-    /** 新建分类 */
+    /** 新建分类（仅管理员） */
     @PostMapping
+    @PreAuthorize("hasRole('ADMIN')")
     public Result<Long> create(@RequestBody PetCategory category) {
         Long id = categoryService.create(category);
         return Result.success("创建成功", id);
     }
 
-    /** 更新分类 */
+    /** 更新分类（仅管理员） */
     @PutMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public Result<Void> update(@PathVariable Long id, @RequestBody PetCategory category) {
         category.setId(id);
         categoryService.update(category);
         return Result.success("更新成功", null);
     }
 
-    /** 删除分类 */
+    /** 删除分类（仅管理员） */
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public Result<Void> delete(@PathVariable Long id) {
         categoryService.delete(id);
         return Result.success("删除成功", null);

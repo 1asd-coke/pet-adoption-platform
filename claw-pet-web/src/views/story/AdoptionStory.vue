@@ -5,7 +5,7 @@
         <h1 class="page-title">领养人和宠物</h1>
         <p class="page-subtitle">来自领养家庭的温馨瞬间</p>
       </div>
-      <el-button type="primary" v-if="userStore.isLoggedIn" @click="goToEditor()">
+      <el-button type="primary" v-if="userStore.isLoggedIn && myRecords.length" @click="goToEditor()">
         <el-icon><EditPen /></el-icon>我也要发布
       </el-button>
     </header>

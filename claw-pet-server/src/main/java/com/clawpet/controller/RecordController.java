@@ -5,6 +5,7 @@ import com.clawpet.common.Result;
 import com.clawpet.entity.AdoptRecord;
 import com.clawpet.entity.FollowupRecord;
 import com.clawpet.service.RecordService;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -13,6 +14,7 @@ import java.util.List;
  * 领养记录控制器 - 领养记录查询和回访管理（故事功能已独立到 AdoptionStoryController）
  */
 @RestController
+@PreAuthorize("hasRole('ADMIN')")
 public class RecordController {
 
     private final RecordService recordService;

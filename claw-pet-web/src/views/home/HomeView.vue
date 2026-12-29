@@ -38,7 +38,7 @@
               <span class="tag-dot"></span>待领养
             </span>
             <div class="pet-overlay">
-              <span class="overlay-btn">立即申请领养</span>
+              <span class="overlay-btn">查看详情</span>
             </div>
           </div>
           <div class="pet-body">
@@ -82,9 +82,9 @@ let observers = []
 
 const stats = ref([
   { label: '待领养', target: 0, display: 0, color: 'var(--brand-primary)' },
-  { label: '已领养', target: 0, display: 0, color: '#34c759' },
-  { label: '宠物总数', target: 0, display: 0, color: 'var(--brand-primary-light)' },
-  { label: '用户总数', target: 0, display: 0, color: '#7C7C8A' }
+  { label: '已领养', target: 0, display: 0, color: 'var(--color-success)' },
+  { label: '宠物总数', target: 0, display: 0, color: 'var(--brand-primary)' },
+  { label: '用户总数', target: 0, display: 0, color: 'var(--text-secondary)' }
 ])
 
 function animateNumbers() {
@@ -135,9 +135,9 @@ onMounted(async () => {
         availableTotal.value = r.data.availableCount ?? 0
         stats.value = [
           { label: '待领养', target: r.data.availableCount ?? 0, display: 0, color: 'var(--brand-primary)' },
-          { label: '已领养', target: r.data.adoptedCount ?? 0, display: 0, color: '#34c759' },
-          { label: '宠物总数', target: r.data.petCount ?? 0, display: 0, color: 'var(--brand-primary-light)' },
-          { label: '用户总数', target: r.data.userCount ?? 0, display: 0, color: '#7C7C8A' }
+          { label: '已领养', target: r.data.adoptedCount ?? 0, display: 0, color: 'var(--color-success)' },
+          { label: '宠物总数', target: r.data.petCount ?? 0, display: 0, color: 'var(--brand-primary)' },
+          { label: '用户总数', target: r.data.userCount ?? 0, display: 0, color: 'var(--text-secondary)' }
         ]
       }
     } catch {}
@@ -174,7 +174,7 @@ onUnmounted(() => {
 .stats-visible { opacity: 1; transform: translateY(0); }
 
 .stat-block {
-  background: #fff;
+  background: var(--bg-card);
   border-radius: 16px;
   padding: 18px 20px 14px;
   border: 0.5px solid var(--border-light);
@@ -244,10 +244,11 @@ onUnmounted(() => {
 }
 
 .pet-card {
-  background: rgba(255, 255, 255, 0.6);
+  background: var(--bg-card);
+  background: color-mix(in srgb, var(--bg-card) 74%, transparent);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.6);
+  border: 1px solid var(--border-light);
   border-radius: 16px;
   overflow: hidden;
   cursor: pointer;
@@ -266,7 +267,7 @@ onUnmounted(() => {
 .pet-card:hover {
   transform: translateY(-6px);
   box-shadow: 0 16px 40px var(--shadow-primary-hover);
-  background: rgba(255, 255, 255, 0.85);
+  background: var(--bg-card);
 }
 .pet-card:hover .pet-image { transform: scale(1.08); }
 .pet-card:hover .pet-overlay { opacity: 1; }
@@ -276,7 +277,7 @@ onUnmounted(() => {
   width: 100%;
   aspect-ratio: 1;
   overflow: hidden;
-  background: linear-gradient(135deg, var(--brand-primary-light) 0%, #f3e9f7 100%);
+  background: linear-gradient(135deg, var(--brand-primary-light) 0%, var(--bg-secondary) 100%);
 }
 .pet-image { width: 100%; height: 100%; object-fit: cover; transition: transform 0.5s ease; }
 .pet-placeholder {
@@ -293,10 +294,11 @@ onUnmounted(() => {
   border-radius: 8px;
   font-size: 11px;
   font-weight: 600;
-  background: rgba(255, 255, 255, 0.88);
+  background: var(--bg-card);
+  background: color-mix(in srgb, var(--bg-card) 88%, transparent);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
-  border: 1px solid rgba(255, 255, 255, 0.4);
+  border: 1px solid var(--border-light);
   color: var(--brand-primary);
   box-shadow: 0 2px 8px var(--shadow-primary);
 }
@@ -367,7 +369,7 @@ onUnmounted(() => {
 }
 .meta-icon { width: 12px; height: 12px; flex-shrink: 0; }
 .chip-male { color: #378add; background: rgba(55, 138, 221, 0.08); }
-.chip-female { color: #ff5e8a; background: rgba(255, 94, 138, 0.08); }
+.chip-female { color: var(--brand-primary); background: var(--surface-primary); }
 
 .available { background: var(--brand-primary-light); color: var(--brand-primary); }
 

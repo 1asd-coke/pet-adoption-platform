@@ -13,10 +13,11 @@
           <el-option label="待领养" value="available" />
           <el-option label="领养中" value="adopting" />
           <el-option label="已领养" value="adopted" />
+          <el-option label="已下架" value="offline" />
         </el-select>
         <el-select v-model="categoryFilter" placeholder="分类筛选" clearable @change="loadList" style="width: 140px;">
           <el-option label="全部" value="" />
-          <el-option v-for="cat in categories" :key="cat.id" :label="cat.name" :value="cat.id" />
+          <el-option v-for="cat in categories" :key="cat.id" :label="cat.status === 'disabled' ? cat.name + '（已禁用）' : cat.name" :value="cat.id" />
         </el-select>
         <el-button type="primary" plain @click="loadList">搜索</el-button>
         <el-button @click="resetFilters">重置</el-button>
@@ -46,7 +47,7 @@
         </el-table-column>
         <el-table-column label="性别" width="60" align="center">
           <template #default="{ row }">
-            <span :style="{ color: row.gender === 'male' ? '#667eea' : '#f472b6', fontWeight: 600 }">
+            <span :style="{ color: row.gender === 'male' ? '#378add' : 'var(--brand-primary)', fontWeight: 600 }">
               {{ row.gender === 'male' ? '♂' : '♀' }}
             </span>
           </template>
@@ -62,13 +63,17 @@
         <el-table-column prop="viewCount" label="浏览量" width="80" align="center" />
         <el-table-column label="创建时间" min-width="160">
           <template #default="{ row }">
-            {{ row.createdAt || '-' }}
+            {{ formatDateTime(row.createdAt) }}
           </template>
         </el-table-column>
         <el-table-column label="操作" width="200" fixed="right">
           <template #default="{ row }">
             <el-button size="small" type="primary" link @click="openEditDialog(row)">编辑</el-button>
-            <el-button size="small" type="primary" link @click="toggleStatus(row)">
+            <el-button
+              v-if="row.status === 'available' || row.status === 'offline'"
+              size="small" type="primary" link
+              @click="toggleStatus(row)"
+            >
               {{ row.status === 'available' ? '下架' : '上架' }}
             </el-button>
             <el-popconfirm
@@ -76,7 +81,7 @@
               confirm-button-text="删除"
               cancel-button-text="取消"
               confirm-button-type="danger"
-              icon-color="#ff5e8a"
+              icon-color="#ff3b30"
               width="240"
               @confirm="handleDelete(row.id)"
             >
@@ -105,7 +110,7 @@
     <el-dialog
       v-model="dialogVisible"
       :title="isEdit ? '编辑宠物' : '新增宠物'"
-      width="620px"
+      width="min(620px, calc(100vw - 24px))"
       :close-on-click-modal="false"
       destroy-on-close
     >
@@ -117,7 +122,7 @@
           <el-col :span="12">
             <el-form-item label="分类" prop="categoryId">
               <el-select v-model="form.categoryId" placeholder="选择分类" style="width: 100%">
-                <el-option v-for="cat in categories" :key="cat.id" :label="cat.name" :value="cat.id" />
+                <el-option v-for="cat in categories" :key="cat.id" :label="cat.status === 'disabled' ? cat.name + '（已禁用）' : cat.name" :value="cat.id" />
               </el-select>
             </el-form-item>
           </el-col>
@@ -166,11 +171,19 @@
           </el-radio-group>
         </el-form-item>
         <el-form-item label="领养状态" prop="status">
-          <el-select v-model="form.status" placeholder="领养状态" style="width: 100%">
+          <el-select
+            v-model="form.status"
+            placeholder="领养状态"
+            style="width: 100%"
+            :disabled="isEdit && (form.status === 'adopting' || form.status === 'adopted')"
+          >
             <el-option label="待领养" value="available" />
-            <el-option label="领养中" value="adopting" />
-            <el-option label="已领养" value="adopted" />
             <el-option label="已下架" value="offline" />
+            <el-option
+              v-if="form.status === 'adopting' || form.status === 'adopted'"
+              :label="statusLabel(form.status)"
+              :value="form.status"
+            />
           </el-select>
         </el-form-item>
         <el-form-item label="描述" prop="description">
@@ -188,7 +201,7 @@
           >
             <el-icon><Plus /></el-icon>
             <template #tip>
-              <div style="font-size: 12px; color: #86868b; margin-top: 4px;">JPG/PNG/GIF，单张不超过 30MB</div>
+              <div style="font-size: 12px; color: #86868b; margin-top: 4px;">JPG/PNG/GIF，单张不超过 10MB</div>
             </template>
           </el-upload>
         </el-form-item>
@@ -206,6 +219,7 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { compressImage } from '@/utils/compressImage'
 import { ElMessage } from 'element-plus'
 import { listPets, createPet, updatePet, deletePet, listCategories } from '@/api/pet'
+import { formatDateTime } from '@/utils/format'
 
 const loading = ref(false)
 const saving = ref(false)
@@ -246,7 +260,9 @@ const rules = {
 function statusLabel(status) {
   if (status === 'available') return '待领养'
   if (status === 'adopting') return '领养中'
-  return '已领养'
+  if (status === 'adopted') return '已领养'
+  if (status === 'offline') return '已下架'
+  return status || '-'
 }
 
 const uploadHeaders = computed(() => ({
@@ -256,7 +272,7 @@ const uploadHeaders = computed(() => ({
 async function loadList() {
   loading.value = true
   try {
-    const params = { page: page.value, size: size.value }
+    const params = { page: page.value, size: size.value, includeDisabled: true }
     if (searchKeyword.value) params.keyword = searchKeyword.value
     if (statusFilter.value) params.status = statusFilter.value
     if (categoryFilter.value) params.categoryId = categoryFilter.value
@@ -328,6 +344,8 @@ async function beforeUpload(file) {
   const isImage = file.type.startsWith('image/')
   if (!isImage) { ElMessage.error('只能上传图片格式'); return false }
   const compressed = await compressImage(file)
+  const result = compressed !== file ? compressed : file
+  if (result.size > 10 * 1024 * 1024) { ElMessage.error('图片大小不能超过 10MB'); return false }
   return compressed !== file ? compressed : true
 }
 
@@ -358,7 +376,8 @@ async function handleDelete(id) {
 }
 
 async function toggleStatus(row) {
-  const newStatus = row.status === 'available' ? 'adopted' : 'available'
+  if (row.status !== 'available' && row.status !== 'offline') return
+  const newStatus = row.status === 'available' ? 'offline' : 'available'
   try {
     await updatePet({ id: row.id, status: newStatus })
     ElMessage.success(newStatus === 'available' ? '已上架' : '已下架')
@@ -369,7 +388,7 @@ async function toggleStatus(row) {
 onMounted(async () => {
   try {
     const catRes = await listCategories()
-    categories.value = (catRes.data || []).filter(c => c.status === 'active')
+    categories.value = catRes.data || []
   } catch { /* ignore */ }
   loadList()
 })
@@ -417,6 +436,7 @@ onMounted(async () => {
 .status-pill.status-available { background: rgba(52, 199, 89, 0.12); color: #34c759; }
 .status-pill.status-adopting { background: rgba(255, 149, 0, 0.12); color: #ff9500; }
 .status-pill.status-adopted { background: rgba(120, 120, 130, 0.12); color: #787882; }
+.status-pill.status-offline { background: rgba(120, 120, 130, 0.12); color: #787882; }
 .pagination-wrap {
   display: flex;
   justify-content: center;

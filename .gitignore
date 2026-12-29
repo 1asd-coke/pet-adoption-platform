@@ -13,6 +13,9 @@ mvnw.cmd
 # Node
 node_modules/
 dist/
+claw-pet-web/coverage/
+claw-pet-web/playwright-report/
+claw-pet-web/test-results/
 
 # IDE
 .idea/
@@ -22,12 +25,19 @@ dist/
 # Env (保留 .env.example 作为模板)
 .env
 .env.local
+deploy/.env.prod
+
+# 生产部署产物
+deploy/backups/
+deploy/nginx/certs/
 
 # Uploads (keep folder, ignore content)
 claw-pet-server/upload/pet/*
 claw-pet-server/upload/avatar/*
+claw-pet-server/upload/agreement/*
 !claw-pet-server/upload/pet/.gitkeep
 !claw-pet-server/upload/avatar/.gitkeep
+!claw-pet-server/upload/agreement/.gitkeep
 
 # Redis 快照（在本目录跑过 redis-server 就会生成）
 dump.rdb

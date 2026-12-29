@@ -57,7 +57,7 @@
           v-if="myRecords.length === 0"
           description="当前账号还没有领养记录，无法发布故事"
         />
-        <el-button v-else type="primary" @click="loadMyRecords">重新加载</el-button>
+        <el-button v-else type="primary" @click="loadMyRecords()">重新加载</el-button>
       </div>
 
       <!-- 写作区 -->
@@ -81,13 +81,11 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { useUserStore } from '@/stores/user'
 import { listMyRecords } from '@/api/adopt'
 import { publishStory, updateStory, listMyStories } from '@/api/story'
 
 const route = useRoute()
 const router = useRouter()
-const userStore = useUserStore()
 
 const saving = ref(false)
 const loading = ref(false)
@@ -96,6 +94,7 @@ const allStories = ref([])
 
 const form = ref({ recordId: null, story: '' })
 const editingId = ref(null)
+const editingStoryId = ref(null)
 const petInfo = ref(null)
 
 const isEditMode = computed(() => !!route.query.id)
@@ -118,14 +117,12 @@ watch(() => form.value.recordId, (newId) => {
   }
 })
 
-async function loadMyRecords() {
+async function loadMyRecords(skipAutoSelect = false) {
   loading.value = true
   try {
     const res = await listMyRecords()
     myRecords.value = res.data || []
-    if (myRecords.value.length === 0) {
-      console.warn('[StoryEditor] 当前用户没有领养记录，userId=', userStore.userInfo?.id)
-    }
+    if (skipAutoSelect) return
     const recordId = route.query.recordId ? Number(route.query.recordId) : null
     if (recordId) {
       const r = myRecords.value.find(x => x.recordId === recordId)
@@ -143,8 +140,8 @@ async function loadMyRecords() {
       form.value.recordId = r.recordId
       petInfo.value = { name: r.petName, cover: r.petCover, breed: r.breed, adoptTime: r.adoptedAt }
     }
-  } catch (e) {
-    console.error('[StoryEditor] 加载领养记录失败：', e)
+  } catch {
+    // 错误提示由请求拦截器统一处理
   } finally { loading.value = false }
 }
 
@@ -155,13 +152,22 @@ async function loadForEdit() {
     const res = await listMyStories().catch(() => ({ data: [] }))
     allStories.value = res.data || []
     const target = allStories.value.find(s => s.id === Number(storyId.value))
-    if (target) {
-      editingId.value = target.recordId
-      form.value.recordId = target.recordId
-      form.value.story = target.story || ''
-      petInfo.value = { name: target.petName, cover: target.petCover, breed: '', adoptTime: '' }
+    if (!target) {
+      ElMessage.error('故事不存在或无权编辑')
+      return
     }
-    await loadMyRecords()
+    editingStoryId.value = target.id
+    editingId.value = target.recordId
+    form.value.recordId = target.recordId
+    form.value.story = target.story || ''
+    petInfo.value = { name: target.petName, cover: target.petCover, breed: '', adoptTime: '' }
+    await loadMyRecords(true)
+    // 编辑模式必须锁定目标记录，不能被“默认选中第一条领养记录”覆盖
+    form.value.recordId = target.recordId
+    const r = myRecords.value.find(x => x.recordId === target.recordId)
+    if (r) {
+      petInfo.value = { name: r.petName, cover: r.petCover, breed: r.breed, adoptTime: r.adoptedAt }
+    }
   } finally { loading.value = false }
 }
 
@@ -182,11 +188,15 @@ async function handleSubmit() {
     ElMessage.warning('故事内容至少 10 个字')
     return
   }
+  if (isEditMode.value && !editingStoryId.value) {
+    ElMessage.error('故事不存在或无权编辑')
+    return
+  }
   saving.value = true
   try {
     if (isEditMode.value) {
-      await updateStory(form.value.recordId, form.value.story.trim())
-      ElMessage.success('故事已更新')
+      await updateStory(editingStoryId.value, form.value.story.trim())
+      ElMessage.success('故事已更新，管理员审核后展示')
     } else {
       await publishStory(form.value.recordId, form.value.story.trim())
       ElMessage.success('故事已发布，管理员审核后展示')

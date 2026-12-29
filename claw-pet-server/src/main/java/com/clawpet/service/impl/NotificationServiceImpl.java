@@ -7,6 +7,7 @@ import com.clawpet.entity.Notification;
 import com.clawpet.mapper.NotificationMapper;
 import com.clawpet.mapper.PetCommentMapper;
 import com.clawpet.service.NotificationService;
+import com.clawpet.util.PageLimits;
 import com.clawpet.websocket.NotificationWebSocketHandler;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -31,7 +32,11 @@ public class NotificationServiceImpl implements NotificationService {
     private static final Map<String, String> TYPE_LABEL_MAP = Map.of(
             "COMMENT_REPLY", "评论回复",
             "ADOPT_RESULT", "领养结果",
-            "NEW_APPLICATION", "新申请"
+            "NEW_APPLICATION", "新申请",
+            "FOLLOWUP_REMIND", "回访提醒",
+            "FOLLOWUP_DONE", "回访完成",
+            "VERIFY_RESULT", "实名认证",
+            "VISIT_RESULT", "探访预约"
     );
 
     public NotificationServiceImpl(NotificationMapper notificationMapper,
@@ -105,7 +110,7 @@ public class NotificationServiceImpl implements NotificationService {
      */
     @Override
     public Page<Notification> listByUser(Long userId, int page, int size) {
-        Page<Notification> p = new Page<>(page, size);
+        Page<Notification> p = new Page<>(PageLimits.page(page), PageLimits.size(size));
         LambdaQueryWrapper<Notification> qw = new LambdaQueryWrapper<Notification>()
                 .eq(Notification::getUserId, userId)
                 .orderByDesc(Notification::getCreatedAt);

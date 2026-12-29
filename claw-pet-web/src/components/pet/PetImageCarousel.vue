@@ -2,7 +2,7 @@
   <div class="gallery">
     <div class="gallery-main">
       <transition name="fade" mode="out-in">
-        <img :src="currentSrc" :key="currentSrc" class="gallery-image" :alt="petName" />
+        <img :src="currentSrc" :key="currentSrc" class="gallery-image" :alt="petName" @error="onImgError" />
       </transition>
       <div v-if="images.length > 1" class="gallery-thumbs">
         <div
@@ -21,6 +21,7 @@
 
 <script setup>
 import { ref, computed } from 'vue'
+import { PET_PLACEHOLDER } from '@/utils/placeholder'
 
 const props = defineProps({
   images: { type: Array, required: true },
@@ -28,7 +29,12 @@ const props = defineProps({
 })
 
 const currentIndex = ref(0)
-const currentSrc = computed(() => props.images[currentIndex.value] || props.images[0] || '')
+const currentSrc = computed(() => props.images[currentIndex.value] || props.images[0] || PET_PLACEHOLDER)
+
+function onImgError(e) {
+  e.target.onerror = null
+  e.target.src = PET_PLACEHOLDER
+}
 </script>
 
 <style scoped>
@@ -76,4 +82,8 @@ const currentSrc = computed(() => props.images[currentIndex.value] || props.imag
 .fade-enter-from, .fade-leave-to { opacity: 0; }
 
 @keyframes slideInLeft { from { opacity: 0; transform: translateX(-20px); } to { opacity: 1; transform: translateX(0); } }
+
+@media (max-width: 768px) {
+  .gallery { position: static; }
+}
 </style>

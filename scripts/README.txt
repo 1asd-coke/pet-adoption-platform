@@ -1,16 +1,18 @@
 scripts/ — 启动与部署脚本
 ==========================
 
-仓库根目录只留三个双击入口（quick-start.bat / start.bat / deploy.bat），
+仓库根目录只留四个双击入口（quick-start.bat / start.bat / stop.bat / deploy.bat），
 真正干活的脚本都放在这里，按「本地开发」和「容器部署」两族分开。
 
 本地开发（用本机装的 JDK / Maven / Node / MySQL / Redis）
 ----------------------------------------------------------
   start.ps1    Windows      读 .env → 起 MySQL/Redis → 还原演示图片 → 装依赖 → 起前后端 → 开浏览器
   start.sh     macOS/Linux  同上
+  stop.ps1     Windows      停掉 start.ps1 起的后端/前端（按端口 + 进程树），并关闭 Launcher 窗口
+                            参数：-WithRedis 连 Redis 一起关（默认不动 Redis）
   stop.sh      macOS/Linux  停掉 start.sh 起的前后端
 
-  注：stop.sh 不会动 MySQL 和 Redis —— 那是系统服务，不该由项目脚本乱关。
+  注：stop.ps1 / stop.sh 不会动 MySQL 和 Redis —— 那是系统服务，不该由项目脚本乱关。
 
 容器部署（本机只要装 Docker）
 ------------------------------

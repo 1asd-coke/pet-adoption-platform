@@ -4,7 +4,14 @@
  */
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import { login as loginApi, getCurrentUser } from '@/api/auth'
+import { login as loginApi, getCurrentUser, phoneLogin as phoneLoginApi, phoneRegister as phoneRegisterApi } from '@/api/auth'
+
+// 只把非敏感字段落 localStorage，身份证/手机号/住址等 PII 不持久化
+const SAFE_USER_FIELDS = ['id', 'username', 'nickname', 'avatar', 'role', 'authStatus']
+function safeUser(user) {
+  if (!user) return null
+  return Object.fromEntries(SAFE_USER_FIELDS.filter(k => user[k] !== undefined).map(k => [k, user[k]]))
+}
 
 export const useUserStore = defineStore('user', () => {
   // 从 localStorage 恢复持久化状态
@@ -20,13 +27,24 @@ export const useUserStore = defineStore('user', () => {
    * 登录：调用 API，写入 token 和用户信息到 state 和 localStorage
    * @param {Object} credentials - { username, password }
    */
-  async function login(credentials) {
-    const res = await loginApi(credentials)
+  function applyLogin(res) {
     const userData = res.data.user
     token.value = res.data.token
     userInfo.value = userData
     localStorage.setItem('token', res.data.token)
-    localStorage.setItem('user', JSON.stringify(userData))
+    localStorage.setItem('user', JSON.stringify(safeUser(userData)))
+  }
+
+  async function login(credentials) {
+    applyLogin(await loginApi(credentials))
+  }
+
+  async function phoneLogin(payload) {
+    applyLogin(await phoneLoginApi(payload))
+  }
+
+  async function phoneRegister(payload) {
+    applyLogin(await phoneRegisterApi(payload))
   }
 
   /** 退出登录：清空所有状态和缓存 */
@@ -45,11 +63,11 @@ export const useUserStore = defineStore('user', () => {
     try {
       const res = await getCurrentUser()
       userInfo.value = res.data
-      localStorage.setItem('user', JSON.stringify(res.data))
+      localStorage.setItem('user', JSON.stringify(safeUser(res.data)))
     } catch {
       logout()
     }
   }
 
-  return { token, userInfo, isLoggedIn, isAdmin, username, login, logout, fetchUser }
+  return { token, userInfo, isLoggedIn, isAdmin, username, login, phoneLogin, phoneRegister, logout, fetchUser }
 })

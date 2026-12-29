@@ -5,15 +5,19 @@ import { createPinia } from 'pinia'
 import ElementPlus from 'element-plus'
 import zhCn from 'element-plus/dist/locale/zh-cn.mjs'
 import 'element-plus/dist/index.css'
+import 'element-plus/theme-chalk/dark/css-vars.css'
 import './styles/theme.css'
+import './styles/dark.css'
 import './styles/admin.css'
 import * as ElementPlusIconsVue from '@element-plus/icons-vue'
 import { applyTheme, getSavedTheme } from '@/utils/themes'
+import { applyDarkMode, getSavedDarkMode } from '@/utils/dark'
 
 const app = createApp(App)
 
 // 启动时加载已保存的主题
 applyTheme(getSavedTheme())
+applyDarkMode(getSavedDarkMode())
 app.use(createPinia())
 app.use(router)
 app.use(ElementPlus, { locale: zhCn })

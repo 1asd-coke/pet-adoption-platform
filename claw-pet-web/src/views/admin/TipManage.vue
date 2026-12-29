@@ -26,7 +26,7 @@
       </el-table>
     </el-card>
 
-    <el-dialog v-model="dialogVisible" :title="form.id ? '编辑常识' : '新增常识'" width="600px">
+    <el-dialog v-model="dialogVisible" :title="form.id ? '编辑常识' : '新增常识'" width="min(600px, calc(100vw - 24px))">
       <el-form :model="form" label-width="100px">
         <el-form-item label="标题">
           <el-input v-model="form.title" placeholder="常识标题" />

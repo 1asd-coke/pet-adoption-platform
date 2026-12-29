@@ -7,7 +7,7 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20" v-html="stat.icon"></svg>
         </div>
         <div class="stat-content">
-          <div class="stat-number" :style="{ background: stat.gradient, '-webkit-background-clip': 'text', '-webkit-text-fill-color': 'transparent' }">
+          <div class="stat-number">
             <CountUp :end="stat.value" />
           </div>
           <div class="stat-label">{{ stat.label }}</div>
@@ -62,11 +62,11 @@
                 <span class="arrow">→</span>
                 <span class="pet-name">{{ app.petName }}</span>
               </div>
-              <div class="app-time">{{ app.createdAt || '-' }}</div>
+              <div class="app-time">{{ formatDateTime(app.createdAt) }}</div>
             </div>
             <div class="app-status-wrap">
               <span class="app-status" :class="`status-${app.status}`">
-                {{ app.status === 'pending' ? '待审核' : app.status === 'approved' ? '已通过' : '已拒绝' }}
+                {{ statusLabel(app.status) }}
               </span>
             </div>
           </div>
@@ -87,8 +87,8 @@
       </div>
     </div>
 
-    <!-- 系统管理 -->
-    <div class="glass-card system-card">
+    <!-- 系统管理（仅开发环境显示） -->
+    <div v-if="isDev" class="glass-card system-card">
       <div class="card-head">
         <div class="head-text">
           <h3>系统管理</h3>
@@ -121,6 +121,9 @@ import { getDashboardStats } from '@/api/stats'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import request from '@/api'
 import * as echarts from 'echarts'
+import { formatDateTime } from '@/utils/format'
+
+const isDev = import.meta.env.DEV
 
 // 简单的 CountUp 数字递增组件
 const CountUp = {
@@ -145,20 +148,32 @@ const CountUp = {
 }
 
 // 读取 CSS 变量（用于 ECharts 颜色绑定主题）
-function cssVar(name, fallback = '#d4789e') {
+function cssVar(name, fallback = '#2a2a2a') {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback
+}
+
+function statusLabel(status) {
+  return { pending: '待审核', approved: '已通过', rejected: '已拒绝', cancelled: '已取消', expired: '已过期' }[status] || status || '-'
+}
+
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, ch => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[ch]))
 }
 
 const loading = ref(false)
 const resetting = ref(false)
 const reloading = ref(false)
 const cleaning = ref(false)
+const cardGradient = 'linear-gradient(135deg, var(--brand-primary), var(--brand-primary-active))'
+const cardGlow = 'radial-gradient(circle, var(--shadow-primary-hover), transparent)'
 const statsCards = ref([
-  { label: '宠物总数', value: 0, color: 'var(--text-primary)', gradient: 'linear-gradient(135deg, var(--brand-primary-light), var(--brand-primary))', glow: 'radial-gradient(circle, var(--shadow-primary-hover), transparent)', icon: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="12" cy="8" r="3"/><path d="M6 21v-1a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v1"/>' },
-  { label: '待领养', value: 0, color: '#378add', gradient: 'linear-gradient(135deg, #70b4ff, #378add)', glow: 'radial-gradient(circle, rgba(55,138,221,0.15), transparent)', icon: '<circle cx="12" cy="5" r="2"/><path d="M12 10c-3 0-6 2-6 6v2c0 1 1 2 2 2h8c1 0 2-1 2-2v-2c0-4-3-6-6-6z"/>' },
-  { label: '已领养', value: 0, color: '#34c759', gradient: 'linear-gradient(135deg, #5dd879, #34c759)', glow: 'radial-gradient(circle, rgba(52,199,89,0.15), transparent)', icon: '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>' },
-  { label: '注册用户', value: 0, color: '#ff9500', gradient: 'linear-gradient(135deg, #ffb84d, #ff9500)', glow: 'radial-gradient(circle, rgba(255,149,0,0.15), transparent)', icon: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>' },
-  { label: '待审核', value: 0, color: '#ff5e8a', gradient: 'linear-gradient(135deg, #ff8aaa, #ff5e8a)', glow: 'radial-gradient(circle, rgba(255,94,138,0.18), transparent)', icon: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="15" y2="17"/>' }
+  { label: '宠物总数', value: 0, gradient: cardGradient, glow: cardGlow, icon: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="12" cy="8" r="3"/><path d="M6 21v-1a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v1"/>' },
+  { label: '待领养', value: 0, gradient: cardGradient, glow: cardGlow, icon: '<circle cx="12" cy="5" r="2"/><path d="M12 10c-3 0-6 2-6 6v2c0 1 1 2 2 2h8c1 0 2-1 2-2v-2c0-4-3-6-6-6z"/>' },
+  { label: '已领养', value: 0, gradient: cardGradient, glow: cardGlow, icon: '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>' },
+  { label: '注册用户', value: 0, gradient: cardGradient, glow: cardGlow, icon: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>' },
+  { label: '待审核', value: 0, gradient: cardGradient, glow: cardGlow, icon: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="15" y2="17"/>' }
 ])
 const recentApps = ref([])
 const chartHasStatusData = ref(true)
@@ -170,17 +185,17 @@ let trendChart = null
 let categoryChart = null
 let statusChart = null
 
-const chartColors = ['#2a2a2a', '#34c759', '#ff9500', '#5b9bd5', '#b088c9']
-const statusColors = { pending: '#ff9500', approved: '#34c759', rejected: '#ff5e8a' }
+const chartColors = ['#2a2a2a', '#34c759', '#ff9500', '#5b9bd5', '#8a8a8a']
+const statusColors = { pending: '#ff9500', approved: '#34c759', rejected: '#ff3b30' }
 const chartColorPairs = [
-  { main: '#2a2a2a', light: '#5a5a6a' },
+  { main: '#2a2a2a', light: '#5a5a5a' },
   { main: '#34c759', light: '#72b892' },
   { main: '#ff9500', light: '#ffb872' },
   { main: '#5b9bd5', light: '#85b6e0' },
-  { main: '#b088c9', light: '#c8a8db' }
+  { main: '#8a8a8a', light: '#b5b5b5' }
 ]
 
-const avatarColors = ['var(--brand-primary)', '#34c759', '#ff9500', '#378add', 'var(--brand-primary-light)']
+const avatarColors = ['#2a2a2a', '#2f6b4f', '#8a5a2b', '#315f85', '#5c5148']
 function getAvatarColor(name) {
   let hash = 0
   for (let i = 0; i < (name || '').length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash)
@@ -209,13 +224,14 @@ async function loadStats() {
 
 function renderTrendChart(data) {
   if (!trendChartRef.value) return
+  trendChart?.dispose()
   trendChart = echarts.init(trendChartRef.value)
   trendChart.setOption({
     tooltip: { trigger: 'axis', backgroundColor: 'rgba(255,255,255,0.95)', borderColor: 'var(--border-light)', textStyle: { color: 'var(--text-primary)' } },
     legend: { data: ['申请数', '通过数'], bottom: 0, icon: 'circle', itemWidth: 8, textStyle: { color: 'var(--text-secondary)' } },
     grid: { left: 40, right: 16, top: 16, bottom: 36 },
     xAxis: { type: 'category', data: data.map(d => d.month), axisLine: { lineStyle: { color: 'var(--border-light)' } }, axisLabel: { fontSize: 11, color: 'var(--text-secondary)' } },
-    yAxis: { type: 'value', minInterval: 1, splitLine: { lineStyle: { color: '#f0eaf6' } }, axisLabel: { fontSize: 11, color: 'var(--text-secondary)' } },
+    yAxis: { type: 'value', minInterval: 1, splitLine: { lineStyle: { color: cssVar('--border-light', '#e5e5e5') } }, axisLabel: { fontSize: 11, color: cssVar('--text-secondary', '#6b6b6b') } },
     series: [
       { name: '申请数', type: 'line', smooth: true, data: data.map(d => d.applyCount), lineStyle: { color: 'var(--brand-primary)', width: 2.5 }, itemStyle: { color: 'var(--brand-primary)' }, areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: getComputedStyle(document.documentElement).getPropertyValue('--shadow-primary-30').trim() }, { offset: 1, color: 'rgba(255,255,255,0.02)' }]) }, symbol: 'circle', symbolSize: 6 },
       { name: '通过数', type: 'line', smooth: true, data: data.map(d => d.approvedCount), lineStyle: { color: '#34c759', width: 2.5 }, itemStyle: { color: '#34c759' }, areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: 'rgba(52,199,89,0.3)' }, { offset: 1, color: 'rgba(52,199,89,0.02)' }]) }, symbol: 'circle', symbolSize: 6 }
@@ -225,6 +241,7 @@ function renderTrendChart(data) {
 
 function renderCategoryChart(data) {
   if (!categoryChartRef.value) return
+  categoryChart?.dispose()
   categoryChart = echarts.init(categoryChartRef.value)
   categoryChart.setOption({
     animation: true,
@@ -303,15 +320,20 @@ function renderStatusChart(data) {
   const statusPairs = {
     pending: { main: '#ff9500', light: '#ffb872' },
     approved: { main: '#34c759', light: '#72b892' },
-    rejected: { main: '#ff5e8a', light: '#ff8aaa' }
+    rejected: { main: '#ff3b30', light: '#ff8a80' },
+    cancelled: { main: '#909399', light: '#c0c4cc' },
+    expired: { main: '#8a8a8a', light: '#b5b5b5' }
   }
   const items = [
     { name: '待审核', value: data.pending || 0, key: 'pending' },
     { name: '已通过', value: data.approved || 0, key: 'approved' },
-    { name: '已拒绝', value: data.rejected || 0, key: 'rejected' }
+    { name: '已拒绝', value: data.rejected || 0, key: 'rejected' },
+    { name: '已取消', value: data.cancelled || 0, key: 'cancelled' },
+    { name: '已过期', value: data.expired || 0, key: 'expired' }
   ].filter(i => i.value > 0)
   chartHasStatusData.value = items.length > 0
   if (!chartHasStatusData.value) return
+  statusChart?.dispose()
   statusChart = echarts.init(statusChartRef.value)
   statusChart.setOption({
     animation: true,
@@ -386,7 +408,7 @@ function renderStatusChart(data) {
 }
 
 function handleResize() {
-  trendChart?.resize(); categoryChart?.resize()
+  trendChart?.resize(); categoryChart?.resize(); statusChart?.resize()
 }
 
 async function verifyPassword() {
@@ -400,20 +422,21 @@ async function verifyPassword() {
         type: 'warning',
         inputType: 'password',
         inputPlaceholder: '请输入管理员密码',
-        inputValidator: (val) => (val && val.length >= 6) || '密码至少 6 位',
+        inputValidator: (val) => (val && val.length >= 8) || '密码至少 8 位',
         dangerouslyUseHTMLString: true
       }
     )
-    // 调用后端校验密码
+    // 调用后端校验密码，并把密码一并提交给清理接口做后端二次校验
     await request.post('/api/auth/verify-password', { password: value })
-    return true
+    return value
   } catch {
-    return false
+    return null
   }
 }
 
 async function handleReset() {
-  if (!(await verifyPassword())) return
+  const password = await verifyPassword()
+  if (!password) return
   try {
     await ElMessageBox.confirm(
       '确定要重置数据吗？此操作将清空所有宠物数据及业务数据。<br><b>不可恢复</b>。',
@@ -421,7 +444,7 @@ async function handleReset() {
       { confirmButtonText: '确认重置', cancelButtonText: '取消', type: 'warning', dangerouslyUseHTMLString: true }
     )
     resetting.value = true
-    await request.post('/api/admin/cleanup/reset-all')
+    await request.post('/api/admin/cleanup/reset-all', { password })
     ElMessage.success('已清空所有数据')
     nextTick(() => loadStats())
   } catch (e) {
@@ -432,70 +455,71 @@ async function handleReset() {
 }
 
 async function handleReload() {
-  if (!(await verifyPassword())) return
+  const password = await verifyPassword()
+  if (!password) return
   try {
     await ElMessageBox.confirm(
-      '将从 SQL 文件导入分类和宠物演示数据。<br>点击确定后选择 .sql 文件。',
+      '将从 SQL 文件导入分类和宠物演示数据。点击确定后选择 .sql 文件。',
       '加载演示数据',
       {
         confirmButtonText: '选择文件',
         cancelButtonText: '取消',
-        type: 'info',
-        dangerouslyUseHTMLString: true
+        type: 'info'
       }
-    ).catch(() => null)
-    // 弹出文件选择器
-    const input = document.createElement('input')
-    input.type = 'file'
-    input.accept = '.sql'
-    input.onchange = async (e) => {
-      const file = e.target.files[0]
-      if (!file) return
-      reloading.value = true
-      try {
-        const form = new FormData()
-        form.append('file', file)
-        await request.post('/api/admin/cleanup/reload-demo', form, {
-          headers: { 'Content-Type': 'multipart/form-data' }
-        })
-        ElMessage.success('演示数据已导入')
-        nextTick(() => loadStats())
-      } catch (err) {
-        ElMessage.error('导入失败: ' + (err.message || '未知错误'))
-      } finally {
-        reloading.value = false
-      }
-    }
-    input.click()
-  } catch (e) {
-    if (e !== 'cancel') ElMessage.error('加载失败')
+    )
+  } catch {
+    return
   }
+  const input = document.createElement('input')
+  input.type = 'file'
+  input.accept = '.sql'
+  input.onchange = async (e) => {
+    const file = e.target.files[0]
+    if (!file) return
+    reloading.value = true
+    try {
+      const form = new FormData()
+      form.append('file', file)
+      form.append('password', password)
+      await request.post('/api/admin/cleanup/reload-demo', form, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      })
+      ElMessage.success('演示数据已导入')
+      nextTick(() => loadStats())
+    } catch (err) {
+      ElMessage.error('导入失败: ' + (err.message || '未知错误'))
+    } finally {
+      reloading.value = false
+    }
+  }
+  input.click()
 }
 
 async function handleCleanup() {
-  if (!(await verifyPassword())) return
+  const password = await verifyPassword()
+  if (!password) return
   cleaning.value = true
   try {
     // 第一步：预演。只看清单不真删。
     // 后端在这里还有一道安全阀：一条被引用图片都查不到时直接跳过，
     // 避免连错库之后把整个 upload 目录当"孤儿"清空。
-    const preview = await request.post('/api/admin/cleanup/orphans?dryRun=true')
+    const preview = await request.post('/api/admin/cleanup/orphans?dryRun=true', { password })
     const d = preview.data || {}
     if (!d.deletedCount) {
       ElMessage.success(preview.message || '没有发现孤儿文件')
       return
     }
     const files = d.files || []
-    const shown = files.slice(0, 10).map(f => `· ${f}`).join('<br>')
+    const shown = files.slice(0, 10).map(f => `· ${escapeHtml(f)}`).join('<br>')
     const more = files.length > 10 ? `<br>… 另有 ${files.length - 10} 个` : ''
     await ElMessageBox.confirm(
-      `将删除 <b>${d.deletedCount}</b> 个未被数据库引用的文件，共 <b>${d.freedDisplay}</b>。<br><br>` +
+      `将删除 <b>${Number(d.deletedCount) || 0}</b> 个未被数据库引用的文件，共 <b>${escapeHtml(d.freedDisplay)}</b>。<br><br>` +
       `<div style="max-height: 220px; overflow: auto; font-size: 12px;">${shown}${more}</div>`,
       '确认清理孤儿文件',
       { confirmButtonText: '确认删除', cancelButtonText: '取消', type: 'warning', dangerouslyUseHTMLString: true }
     )
     // 第二步：确认后才真正删除
-    const done = await request.post('/api/admin/cleanup/orphans')
+    const done = await request.post('/api/admin/cleanup/orphans', { password })
     ElMessage.success(`清理完成，删除了 ${done.data?.deletedCount || 0} 个文件，释放 ${done.data?.freedDisplay || '0 B'}`)
   } catch (e) {
     if (e !== 'cancel') ElMessage.error('清理失败')
@@ -522,16 +546,17 @@ onUnmounted(() => {
 }
 .stat-block {
   position: relative;
-  background: rgba(255, 255, 255, 0.55);
+  background: var(--bg-card);
+  background: color-mix(in srgb, var(--bg-card) 80%, transparent);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.5);
+  border: 1px solid var(--border-light);
   border-radius: 18px;
   padding: 18px 20px;
   display: flex;
   align-items: center;
   gap: 14px;
-  box-shadow: 0 4px 16px rgba(120, 90, 200, 0.05);
+  box-shadow: 0 4px 16px var(--shadow-primary);
   opacity: 0;
   transform: translateY(20px);
   animation: statIn 0.5s ease forwards;
@@ -540,8 +565,8 @@ onUnmounted(() => {
 }
 .stat-block:hover {
   transform: translateY(-4px);
-  box-shadow: 0 12px 32px var(--shadow-primary);
-  background: rgba(255, 255, 255, 0.7);
+  box-shadow: 0 12px 32px var(--shadow-primary-hover);
+  background: var(--bg-card);
 }
 @keyframes statIn {
   to { opacity: 1; transform: translateY(0); }
@@ -563,6 +588,7 @@ onUnmounted(() => {
   line-height: 1;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
+  color: var(--brand-primary);
 }
 .stat-label {
   font-size: 12px;
@@ -582,10 +608,11 @@ onUnmounted(() => {
 
 /* ===== Glass Card ===== */
 .glass-card {
-  background: rgba(255, 255, 255, 0.55);
+  background: var(--bg-card);
+  background: color-mix(in srgb, var(--bg-card) 80%, transparent);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.5);
+  border: 1px solid var(--border-light);
   border-radius: 20px;
   padding: 20px;
   box-shadow: 0 6px 20px var(--surface-primary);
@@ -692,7 +719,7 @@ onUnmounted(() => {
   opacity: 0.6;
   transition: opacity 0.2s;
 }
-.app-item:hover { background: #fff; transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,0.04); }
+.app-item:hover { background: var(--bg-card); transform: translateY(-1px); box-shadow: 0 4px 12px var(--shadow-primary); }
 .app-item:hover::before { opacity: 1; }
 
 .app-avatar {
@@ -750,7 +777,9 @@ onUnmounted(() => {
 }
 .status-pending { background: rgba(255, 149, 0, 0.1); color: #ff9500; }
 .status-approved { background: rgba(52, 199, 89, 0.1); color: #34c759; }
-.status-rejected { background: rgba(255, 94, 138, 0.1); color: #ff5e8a; }
+.status-rejected { background: rgba(255, 59, 48, 0.1); color: var(--color-danger); }
+.status-cancelled { background: var(--bg-secondary); color: var(--text-secondary); }
+.status-expired { background: var(--bg-secondary); color: var(--text-tertiary); }
 
 .empty-tip {
   text-align: center;
@@ -777,7 +806,7 @@ onUnmounted(() => {
   border: 1px solid var(--border-light);
   cursor: pointer;
   font-family: inherit;
-  background: rgba(255, 255, 255, 0.6);
+  background: var(--bg-card);
   color: var(--text-primary);
   transition: all 0.2s;
   justify-content: center;
@@ -788,19 +817,28 @@ onUnmounted(() => {
   color: var(--brand-primary);
 }
 .action-btn.danger {
-  background: rgba(255, 94, 138, 0.06);
-  color: #ff5e8a;
-  border-color: rgba(255, 94, 138, 0.2);
+  background: rgba(255, 59, 48, 0.06);
+  color: var(--color-danger);
+  border-color: rgba(255, 59, 48, 0.2);
 }
 .action-btn.danger:hover:not(:disabled) {
-  background: #ff5e8a;
+  background: var(--color-danger);
   color: #fff;
-  border-color: #ff5e8a;
+  border-color: var(--color-danger);
 }
 .action-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
 @media (max-width: 1024px) {
   .stats-grid { grid-template-columns: repeat(2, 1fr); }
   .charts-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 768px) {
+  .stats-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .stat-block { padding: 14px; gap: 10px; }
+  .stat-icon { width: 38px; height: 38px; }
+  .stat-number { font-size: 22px; }
+  .glass-card { padding: 14px; }
+  .system-actions { flex-direction: column; }
+  .chart-container { height: 240px !important; }
 }
 </style>

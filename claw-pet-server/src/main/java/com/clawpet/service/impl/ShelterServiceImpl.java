@@ -1,6 +1,5 @@
 package com.clawpet.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.clawpet.entity.ShelterInfo;
 import com.clawpet.mapper.ShelterInfoMapper;
 import com.clawpet.service.ShelterService;
